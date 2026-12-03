@@ -49,27 +49,34 @@ Use the Fyba OS Supabase account, not Simply Shipped's.
 
 Supabase's built-in sender only emails people on the Supabase account's own team, about two messages an hour. Under **Authentication → Emails → SMTP Settings**, plug in a sender such as Resend, Brevo or Postmark. It's free at your volume. The email-blast module will need one later anyway.
 
-### Putting it online (next step)
+### Putting it online: Cloudflare Workers
 
-The app is a static site, so any host works. Use its own account, separate from Simply Shipped's:
+The app is hosted as a Cloudflare Worker that serves static files. The settings are already in `apps/web/wrangler.jsonc`, and the public Supabase values are in `apps/web/.env.production`. Use a Cloudflare account that's separate from Simply Shipped's.
 
-- Base directory: `apps/web`
-- Build command: `npm run build`
-- Output folder: `dist`
-- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
+1. In Cloudflare, go to **Workers & Pages → Create → Import a repository**. Connect the **fybaos** GitHub account and pick **Label-Engine-**.
+2. Use these settings:
+   - Project name: `fyba-os`. It must match the `name` in `wrangler.jsonc`, or the build fails.
+   - Root directory: `apps/web`
+   - Build command: `npm run build`
+   - Deploy command: `npx wrangler deploy` (the default)
+3. Click **Deploy**. Each push to `main` deploys again automatically. Other branches get preview versions.
+4. Copy the live address (`https://fyba-os.<your-subdomain>.workers.dev`). In Supabase, go to **Authentication → URL Configuration**, set it as the Site URL and add it under Redirect URLs.
+5. To install it on a phone, open the address. On iPhone, use Share → Add to Home Screen. On Android or desktop Chrome, use Install app.
 
-Then add the live address in Supabase (step 3 above). To install it on a phone, open the address. On iPhone, use Share → Add to Home Screen. On Android or desktop Chrome, use Install app.
+A custom domain can come later from the Worker's **Settings → Domains & Routes**, once the domain is on the same Cloudflare account.
+
+To deploy by hand from a computer instead: `cd apps/web && npx wrangler login && npm run deploy`.
 
 ## Keys: what's safe where
 
 | Value | Safe to share? | Where it goes |
 |---|---|---|
-| Project URL | Yes | `apps/web/.env.local`, hosting settings |
+| Project URL | Yes | `apps/web/.env.production` (committed), `.env.local` |
 | Publishable key (`sb_publishable_…`) | Yes, it's public by design | same |
 | Secret / service-role key | **Never** | Nowhere in this app. Only future server jobs |
 | Database password | **Never** | Only GitHub secrets, for the deploy workflow |
 
-`apps/web/.env.local` is git-ignored.
+`apps/web/.env.production` holds only the two public values, so the Cloudflare build needs no extra settings. `apps/web/.env.local` (your machine) is git-ignored.
 
 ## Repo layout
 
