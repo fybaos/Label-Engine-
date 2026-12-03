@@ -102,28 +102,33 @@ export function SignIn() {
       <Centered>
         <h1 className="text-[1.75rem]">Check your email</h1>
         <p className="mt-2 text-muted">
-          A sign-in code is on its way to <span className="text-ink">{sentTo}</span>. Type it here, or open the link in that
-          email on this device.
+          A sign-in link is on its way to <span className="text-ink">{sentTo}</span>. Open it on this device and you&rsquo;re
+          in. It can take a minute to arrive; check spam if it doesn&rsquo;t.
         </p>
-        <form onSubmit={verify} className="mt-6 grid gap-4" noValidate>
-          <Field label="Code">
-            <input
-              className="input text-lg tracking-[0.2em]"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoFocus
-            />
-          </Field>
+        {/* Emails carry a code too once a custom email sender is set up (see HANDOFF.md). */}
+        <details className="mt-6 rounded-xl border border-line px-4 py-3">
+          <summary className="cursor-pointer text-[0.9375rem] font-medium">Email has a code? Enter it here</summary>
+          <form onSubmit={verify} className="mt-4 grid gap-4" noValidate>
+            <Field label="Code">
+              <input
+                className="input text-lg tracking-[0.2em]"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </Field>
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Sign in with code
+            </Button>
+          </form>
+        </details>
+        <div className="mt-3">
           <ErrorNote message={action.error} />
-          <Button type="submit" variant="primary" busy={action.busy}>
-            Sign in
-          </Button>
-        </form>
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="ghost" onClick={() => void sendCode()} disabled={action.busy}>
-            Send a new code
+            Send a new link
           </Button>
           <Button variant="ghost" onClick={() => setSentTo(null)}>
             Use a different email
@@ -136,7 +141,7 @@ export function SignIn() {
   return (
     <Centered>
       <h1 className="text-[1.75rem]">Sign in</h1>
-      <p className="mt-2 text-muted">Enter your email and Fyba OS will send you a sign-in code. No password to remember.</p>
+      <p className="mt-2 text-muted">Enter your email and Fyba OS will send you a sign-in link. No password to remember.</p>
       <form onSubmit={sendCode} className="mt-6 grid gap-4" noValidate>
         <Field label="Email">
           <input
@@ -151,7 +156,7 @@ export function SignIn() {
         </Field>
         <ErrorNote message={action.error} />
         <Button type="submit" variant="primary" busy={action.busy}>
-          Email me a code
+          Email me a sign-in link
         </Button>
       </form>
     </Centered>

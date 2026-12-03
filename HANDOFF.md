@@ -28,26 +28,34 @@ Phase 0 of the build plan ("Fyba OS Build Plan" doc): the foundation everything 
 - No sample or fake data anywhere. Every screen shows what's in the database.
 - Checks: TypeScript, 30 unit tests and a production build all pass.
 
-## Your setup (about 10 minutes, on a computer)
+## Live setup (done on 3 Dec 2026)
 
-Use the Fyba OS Supabase account, not Simply Shipped's.
+- **Live app:** https://fyba-os.fybafgm.workers.dev (Cloudflare account Fybafgm, Worker `fyba-os`, deploys on every push to `main`)
+- **Database:** Supabase org "Fyba OS", project "Fyba OS Project" (`eohcpmkfxekicefmhuqm`). The migration has run, and signed-out requests are refused on the live project.
+- **Auth URLs:** Site URL is the live app. Redirect URLs are the live app and `http://localhost:5173`.
 
-1. **Create the database.** In Supabase, open **SQL Editor**, then **New query**. Paste the whole of `supabase/migrations/20261202000001_foundation.sql` and click **Run**, once. To check it worked, run `select count(*) from public.organizations;`. It should say `0`.
-2. **Let codes into the sign-in emails.** Go to **Authentication → Emails → Templates**. In both **Magic link** and **Confirm signup**, add this line to the message and save:
+To sign in, use the email of the Fyba OS Supabase account (see below for why). Fyba OS emails a sign-in link. Open it on the same device.
+
+### Next: an email sender (needed before your team signs in)
+
+On Supabase's built-in sender, sign-in emails only go to people on the Supabase account's own team, about two an hour. The email templates also can't be edited, so the email has a link but no code. To fix both:
+
+1. Create a free account with an email sender such as Resend or Brevo, and verify a sending domain.
+2. In Supabase, go to **Authentication → Emails → SMTP Settings** and enter its SMTP details. Type the password there yourself; never paste it in chat.
+3. Then in **Authentication → Emails → Templates**, add this line to both **Magic link or OTP** and **Confirm sign up**:
    `<p>Your Fyba OS code: <strong>{{ .Token }}</strong></p>`
-   The code matters for the installed phone app, because a tapped link opens your browser instead of the app.
-3. **Tell Supabase where the app lives.** Go to **Authentication → URL Configuration**. Set **Site URL** to `http://localhost:5173` for now. When the app is online, change it to the real address and add that address under **Redirect URLs** too.
-4. **Run it.** You need Node 22 or newer. Then:
-   ```
-   cd apps/web
-   npm install
-   npm run dev
-   ```
-   Open http://localhost:5173 and sign in with the same email as your Supabase account.
 
-### Before your team signs in: an email sender
+The code is what makes the installed iPhone app work. A tapped link opens Safari, not the home-screen app, but a code can be typed into the app. The email-blast module will need the same sender later anyway.
 
-Supabase's built-in sender only emails people on the Supabase account's own team, about two messages an hour. Under **Authentication → Emails → SMTP Settings**, plug in a sender such as Resend, Brevo or Postmark. It's free at your volume. The email-blast module will need one later anyway.
+### Running it on your own computer
+
+You need Node 22 or newer:
+```
+cd apps/web
+npm install
+npm run dev
+```
+Open http://localhost:5173. It uses the same live database.
 
 ### Putting it online: Cloudflare Workers
 
