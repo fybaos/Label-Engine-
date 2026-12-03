@@ -121,6 +121,29 @@ After this first one, database changes ship from GitHub, not the SQL editor:
 - Add checks to `supabase/tests/` for each new rule. The grant-surface checks at the end of the test file already fail if anything leaks to `anon`.
 - Nothing that sends, posts, pays, signs or publishes runs without a decided approval.
 
-## Next: Phase 1, Catalog, credits and registrations
+## Phase 1: catalog, credits and registrations (built 3 Dec 2026)
 
-Songs and recordings with ISRC/ISWC, writers and splits with IPI numbers, credits (producer, engineer, mixer), and a registration tracker for BMI, Songtrust, The MLC, SoundExchange, JACAP, JAMMS and PPL: what's filed, reference numbers and letters of direction. Details are in the build plan doc.
+**Database** (`supabase/migrations/20261203000001_catalog.sql`)
+
+- Releases (single, EP, album, riddim, compilation) with UPC, catalog number, distributor and status.
+- Recordings with ISRC, length, explicit flag and version (Clean, Instrumental, Radio Edit). Tracks link recordings to releases, so one master can sit on a riddim and its own single.
+- Songs (compositions) with ISWC. Songwriters and splits are saved all at once through `save_work_writers()` and can never total more than 100%.
+- People and companies (writers, producers, publishers) with PRO and IPI. Credits link them to recordings.
+- Registrations for BMI, ASCAP, SESAC, Songtrust, The MLC, SoundExchange, JACAP, JAMMS, PPL, PRS and SOCAN, each with a status, reference number, filing date, and a letter-of-direction flag for SoundExchange.
+- Codes are cleaned on the way in (`us-abc-26-00001` becomes `USABC2600001`) and checked against their real formats.
+- Access follows the artist. Whoever can see an artist sees its catalog. Admins and that artist's manager edit it. Compliance reads everything, and street team sees none of it.
+- **51 more checks** in `supabase/tests/20_catalog.test.sql` (169 in total).
+
+**App:** a new **Catalog** tab.
+
+- **Release list:** status, UPC, and a count of what's left to fix.
+- **Release page:** a "What's missing" list, release details and tracks.
+- **Track panel:** recording, song and splits, credits, and registrations.
+- **What's missing** covers the ISRC, UPC, release date, split totals, writers without a PRO or IPI, registrations with a PRO or Songtrust, The MLC and SoundExchange, the producer's letter of direction, and a clean version. These rules are in `apps/web/src/lib/catalog.ts` and unit-tested.
+- **Import from Symphonic** (admins) reads Symphonic's earnings report CSV and adds every release, track, UPC, ISRC, catalog number and artist it hasn't seen. Running it again only adds what's new.
+
+**To switch it on in the live app:** in Supabase **SQL Editor**, run `supabase/migrations/20261203000001_catalog.sql` once, then merge the pull request. If the migration hasn't run, the Catalog tab shows an error.
+
+## Next: Phase 2, the studio desk
+
+Inquiry, quote (with your floor price), booked session, delivered mixes and stems, paid invoice. After that come release dates and artwork in the catalog, and stream and earnings history from the same Symphonic report.

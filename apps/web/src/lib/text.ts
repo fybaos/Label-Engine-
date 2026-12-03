@@ -39,6 +39,19 @@ export function friendlyError(error: unknown): string {
   if (m.includes('violates check constraint')) return 'Something in the form isn’t in the right format.'
   if (m.includes('token has expired') || m.includes('otp')) return 'That code has expired or is wrong. Ask for a new one.'
   if (m.includes('rate limit')) return 'Too many tries. Wait a minute, then try again.'
+  if (m.includes('duplicate key')) {
+    if (m.includes('isrc')) return 'That ISRC is already on another recording.'
+    if (m.includes('upc')) return 'That UPC is already on another release.'
+    if (m.includes('iswc')) return 'That ISWC is already on another song.'
+    if (m.includes('track_number')) return 'Another track already has that number.'
+    if (m.includes('society')) return 'That society is already being tracked here.'
+    if (m.includes('work_writers')) return 'That person is already listed with that role.'
+    if (m.includes('credits')) return 'That person already has that credit.'
+    return 'That already exists.'
+  }
+  if (m.includes('violates foreign key constraint')) {
+    return 'This is still used elsewhere in your catalog. Remove those links first.'
+  }
   // Messages raised by our own database functions are already written for people.
   return message
 }

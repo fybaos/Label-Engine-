@@ -62,26 +62,29 @@ export function useAction() {
   return { busy, error, setError, run }
 }
 
-export type Route = 'today' | 'artists' | 'team' | 'settings'
-const ROUTES: readonly Route[] = ['today', 'artists', 'team', 'settings']
+export type Route = 'today' | 'catalog' | 'artists' | 'team' | 'settings'
+const ROUTES: readonly Route[] = ['today', 'catalog', 'artists', 'team', 'settings']
 
-function readRoute(): Route {
-  const hash = window.location.hash.replace(/^#\/?/, '')
-  return (ROUTES as readonly string[]).includes(hash) ? (hash as Route) : 'today'
+function readRoute(): { route: Route; params: string[] } {
+  const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const head = parts[0] ?? ''
+  return (ROUTES as readonly string[]).includes(head)
+    ? { route: head as Route, params: parts.slice(1).map(decodeURIComponent) }
+    : { route: 'today', params: [] }
 }
 
-/** Tiny hash router: #/today, #/artists, #/team, #/settings. */
-export function useRoute(): [Route, (next: Route) => void] {
-  const [route, setRoute] = useState<Route>(readRoute)
+/** Tiny hash router: #/today, #/catalog, #/catalog/<release id>, #/artists … */
+export function useRoute(): { route: Route; params: string[]; go: (path: string) => void } {
+  const [state, setState] = useState(readRoute)
   useEffect(() => {
-    const onChange = () => setRoute(readRoute())
+    const onChange = () => setState(readRoute())
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
-  const go = useCallback((next: Route) => {
-    window.location.hash = `/${next}`
+  const go = useCallback((path: string) => {
+    window.location.hash = path.startsWith('/') ? path : `/${path}`
   }, [])
-  return [route, go]
+  return { ...state, go }
 }
 
 /** The current time, refreshed every minute so "overdue" stays honest. */

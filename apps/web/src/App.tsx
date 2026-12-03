@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Disc3, ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
 import { Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { db, rows, supabase } from './lib/supabase'
 import type { Membership, Organization } from './lib/types'
 import { ArtistsScreen } from './screens/Artists'
+import { CatalogScreen } from './screens/Catalog'
 import { CreateLabel, FullPageError, SetupNeeded, SignIn, Splash } from './screens/Entry'
 import { SettingsScreen } from './screens/Settings'
 import { TeamScreen } from './screens/Team'
@@ -141,6 +142,7 @@ function OrgWorkspace({
 
 const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'today', label: 'Today', icon: ListChecks },
+  { route: 'catalog', label: 'Catalog', icon: Disc3 },
   { route: 'artists', label: 'Artists', icon: MicVocal },
   { route: 'team', label: 'Team', icon: Users },
   { route: 'settings', label: 'Settings', icon: Settings },
@@ -167,17 +169,17 @@ function LabelSwitcher({ value }: { value: WorkspaceValue }) {
 }
 
 function Shell() {
-  const [route] = useRoute()
+  const { route, params } = useRoute()
   const workspace = useWorkspace()
 
   useEffect(() => {
     const label = NAV.find((n) => n.route === route)?.label ?? 'Today'
     document.title = `${label} – Fyba OS`
     window.scrollTo({ top: 0 })
-  }, [route])
+  }, [route, params[0]])
 
   const screen =
-    route === 'artists' ? <ArtistsScreen /> : route === 'team' ? <TeamScreen /> : route === 'settings' ? <SettingsScreen /> : <TodayScreen />
+    route === 'catalog' ? <CatalogScreen params={params} /> : route === 'artists' ? <ArtistsScreen /> : route === 'team' ? <TeamScreen /> : route === 'settings' ? <SettingsScreen /> : <TodayScreen />
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
@@ -226,7 +228,7 @@ function Shell() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {NAV.map(({ route: r, label, icon: Icon }) => (
           <a
