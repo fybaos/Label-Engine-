@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Wordmark } from './components/ui'
+import { useLoad, useRoute, type Route } from './lib/hooks'
+import { db, rows, supabase } from './lib/supabase'
+import type { Membership, Organization } from './lib/types'
+import { ArtistsScreen } from './screens/Artists'
+import { CreateLabel, FullPageError, SetupNeeded, SignIn, Splash } from './screens/Entry'
+import { SettingsScreen } from './screens/Settings'
+import { TeamScreen } from './screens/Team'
+import { TodayScreen } from './screens/Today'
+import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } from './workspace'
+
+const ORG_KEY = 'fyba-os.current-label'
+
+function readStoredOrg(): string | null {
+  try {
+    return window.localStorage.getItem(ORG_KEY)
+  } catch {
+    return null
+  }
+}
+
+function storeOrg(orgId: string) {
+  try {
+    window.localStorage.setItem(ORG_KEY, orgId)
+  } catch {
+    // Private browsing: the app still works, it just won't remember the label.
+  }
+}
+
+export default function App() {
+  if (!supabase) return <SetupNeeded />
+  return <AuthGate />
+}
+
+function AuthGate() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+
+  useEffect(() => {
+    const client = db()
+    void client.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = client.auth.onAuthStateChange((_event, next) => setSession(next))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  if (session === undefined) return <Splash />
+  if (!session) return <SignIn />
+  return <Labels key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} />
+}
+
+function Labels({ userId, email }: { userId: string; email: string }) {
+  const [selected, setSelected] = useState<string | null>(readStoredOrg)
+  const labels = useLoad(async () => {
+    const client = db()
+    const [orgs, memberships] = await Promise.all([
+      client.from('organizations').select('id, name, slug, base_currency, home_timezone, created_at').order('name'),
+      client.from('memberships').select('org_id, user_id, role').eq('user_id', userId),
+    ])
+    return { orgs: rows<Organization>(orgs), memberships: rows<Membership>(memberships) }
+  }, userId)
+
+  const choose = useCallback((orgId: string) => {
+    storeOrg(orgId)
+    setSelected(orgId)
+  }, [])
+
+  if (!labels.data) {
+    return labels.error ? <FullPageError message={labels.error} onRetry={labels.reload} /> : <Splash />
+  }
+
+  const { orgs, memberships } = labels.data
+  if (!orgs.length) {
+    return (
+      <CreateLabel
+        email={email}
+        onCreated={(orgId) => {
+          choose(orgId)
+          labels.reload()
+        }}
+      />
+    )
+  }
+
+  const org = orgs.find((o) => o.id === selected) ?? orgs[0]!
+  const role = memberships.find((m) => m.org_id === org.id)?.role
+  if (!role) return <FullPageError message="Your access to this label changed. Try again." onRetry={labels.reload} />
+
+  return (
+    <OrgWorkspace
+      key={org.id}
+      org={org}
+      orgs={orgs}
+      me={{ id: userId, email, role }}
+      reloadOrgs={labels.reload}
+      switchOrg={choose}
+    />
+  )
+}
+
+function OrgWorkspace({
+  org,
+  orgs,
+  me,
+  reloadOrgs,
+  switchOrg,
+}: Pick<WorkspaceValue, 'org' | 'orgs' | 'me' | 'reloadOrgs' | 'switchOrg'>) {
+  const data = useLoad(() => loadOrgData(org.id), org.id)
+
+  const value = useMemo<WorkspaceValue | null>(() => {
+    if (!data.data) return null
+    const { members, artists, links } = data.data
+    const names = new Map(members.map((m) => [m.user_id, m.name]))
+    return {
+      org,
+      orgs,
+      me,
+      members,
+      artists,
+      links,
+      myLinks: links.filter((l) => l.user_id === me.id),
+      reload: data.reload,
+      reloadOrgs,
+      switchOrg,
+      memberName: (userId) => (userId ? (names.get(userId) ?? 'Someone who left') : 'Nobody'),
+      artistById: new Map(artists.map((a) => [a.id, a])),
+    }
+  }, [data.data, data.reload, org, orgs, me, reloadOrgs, switchOrg])
+
+  if (!value) {
+    return data.error ? <FullPageError message={data.error} onRetry={data.reload} /> : <Splash />
+  }
+
+  return (
+    <WorkspaceProvider value={value}>
+      <Shell />
+    </WorkspaceProvider>
+  )
+}
+
+const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+  { route: 'today', label: 'Today', icon: ListChecks },
+  { route: 'artists', label: 'Artists', icon: MicVocal },
+  { route: 'team', label: 'Team', icon: Users },
+  { route: 'settings', label: 'Settings', icon: Settings },
+]
+
+function LabelSwitcher({ value }: { value: WorkspaceValue }) {
+  if (value.orgs.length < 2) {
+    return <span className="truncate text-sm font-medium text-muted">{value.org.name}</span>
+  }
+  return (
+    <select
+      className="input input-sm w-auto max-w-[12rem]"
+      value={value.org.id}
+      onChange={(e) => value.switchOrg(e.target.value)}
+      aria-label="Label"
+    >
+      {value.orgs.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function Shell() {
+  const [route] = useRoute()
+  const workspace = useWorkspace()
+
+  useEffect(() => {
+    const label = NAV.find((n) => n.route === route)?.label ?? 'Today'
+    document.title = `${label} – Fyba OS`
+    window.scrollTo({ top: 0 })
+  }, [route])
+
+  const screen =
+    route === 'artists' ? <ArtistsScreen /> : route === 'team' ? <TeamScreen /> : route === 'settings' ? <SettingsScreen /> : <TodayScreen />
+
+  return (
+    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-on-primary"
+      >
+        Skip to content
+      </a>
+
+      {/* Desktop: a narrow channel strip down the left. */}
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-line bg-sunken px-3 py-5 md:flex">
+        <div className="px-2">
+          <Wordmark />
+        </div>
+        <div className="px-2">
+          <LabelSwitcher value={workspace} />
+        </div>
+        <nav aria-label="Main" className="grid gap-0.5">
+          {NAV.map(({ route: r, label, icon: Icon }) => (
+            <a
+              key={r}
+              href={`#/${r}`}
+              aria-current={route === r ? 'page' : undefined}
+              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.9375rem] font-medium ${
+                route === r ? 'bg-hover text-ink' : 'text-muted hover:bg-hover hover:text-ink'
+              }`}
+            >
+              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+              {label}
+            </a>
+          ))}
+        </nav>
+        <p className="mt-auto truncate px-2 text-xs text-faint">{workspace.me.email}</p>
+      </aside>
+
+      {/* Phone: slim header on top, tab bar at the bottom. */}
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-bg/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
+        <Wordmark />
+        <LabelSwitcher value={workspace} />
+      </header>
+
+      <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
+        <div className="mx-auto w-full max-w-3xl">{screen}</div>
+      </main>
+
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        {NAV.map(({ route: r, label, icon: Icon }) => (
+          <a
+            key={r}
+            href={`#/${r}`}
+            onClick={(e) => {
+              // Tapping the tab you're on jumps back to the top, like native apps.
+              if (route === r) {
+                e.preventDefault()
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }
+            }}
+            aria-current={route === r ? 'page' : undefined}
+            className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium ${route === r ? 'text-ink' : 'text-faint'}`}
+          >
+            <Icon size={22} strokeWidth={route === r ? 2.1 : 1.75} aria-hidden="true" />
+            {label}
+          </a>
+        ))}
+      </nav>
+    </div>
+  )
+}
+

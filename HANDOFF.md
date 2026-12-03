@@ -1,0 +1,111 @@
+# Fyba OS: handoff notes
+
+Phase 0 of the build plan ("Fyba OS Build Plan" doc): the foundation everything else sits on.
+
+## What's built and proven
+
+**Database** (`supabase/migrations/20261202000001_foundation.sql`)
+
+- Labels, team roles, artists and who works on them, tasks, approvals.
+- Six roles: label admin, artist manager, artist, collaborator, street team, compliance and legal.
+- Row-level security on every table. Signed-out visitors get nothing.
+- Roles change only through admin functions. Nobody can promote themselves.
+- A label always keeps at least one admin, even if someone deletes accounts directly.
+- Approvals can only be decided by an admin or the artist's own manager, once.
+- An append-only change history, hash-chained so tampering shows. Not even the service key can edit or delete it.
+
+**Proof:** `scripts/test-db.sh` builds a throwaway Postgres, applies the migration and runs 118 checks as each role. They all pass. Deliberately breaking a rule makes them fail; that's been checked too.
+
+**App** (`apps/web`, an installable web app for phone and desktop)
+
+- Sign in with an emailed code. There are no passwords.
+- First run asks you to set up your label.
+- **Today:** overdue, today, coming up and undated tasks. Quick add, tick to finish, edit, and approve or decline requests.
+- **Artists:** add artists, set where they're based, and give teammates access as the artist, a manager or team.
+- **Team:** add people by email, change roles, remove people.
+- **Settings:** your profile, plus label name, currency and home time zone for admins.
+- Clean and modern design, with light and dark themes that follow your device. Artists show as colour monograms. Red, amber and green only ever mean overdue, today and done.
+- No sample or fake data anywhere. Every screen shows what's in the database.
+- Checks: TypeScript, 30 unit tests and a production build all pass.
+
+## Your setup (about 10 minutes, on a computer)
+
+Use the Fyba OS Supabase account, not Simply Shipped's.
+
+1. **Create the database.** In Supabase, open **SQL Editor**, then **New query**. Paste the whole of `supabase/migrations/20261202000001_foundation.sql` and click **Run**, once. To check it worked, run `select count(*) from public.organizations;`. It should say `0`.
+2. **Let codes into the sign-in emails.** Go to **Authentication → Emails → Templates**. In both **Magic link** and **Confirm signup**, add this line to the message and save:
+   `<p>Your Fyba OS code: <strong>{{ .Token }}</strong></p>`
+   The code matters for the installed phone app, because a tapped link opens your browser instead of the app.
+3. **Tell Supabase where the app lives.** Go to **Authentication → URL Configuration**. Set **Site URL** to `http://localhost:5173` for now. When the app is online, change it to the real address and add that address under **Redirect URLs** too.
+4. **Run it.** You need Node 22 or newer. Then:
+   ```
+   cd apps/web
+   npm install
+   npm run dev
+   ```
+   Open http://localhost:5173 and sign in with the same email as your Supabase account.
+
+### Before your team signs in: an email sender
+
+Supabase's built-in sender only emails people on the Supabase account's own team, about two messages an hour. Under **Authentication → Emails → SMTP Settings**, plug in a sender such as Resend, Brevo or Postmark. It's free at your volume. The email-blast module will need one later anyway.
+
+### Putting it online (next step)
+
+The app is a static site, so any host works. Use its own account, separate from Simply Shipped's:
+
+- Base directory: `apps/web`
+- Build command: `npm run build`
+- Output folder: `dist`
+- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+Then add the live address in Supabase (step 3 above). To install it on a phone, open the address. On iPhone, use Share → Add to Home Screen. On Android or desktop Chrome, use Install app.
+
+## Keys: what's safe where
+
+| Value | Safe to share? | Where it goes |
+|---|---|---|
+| Project URL | Yes | `apps/web/.env.local`, hosting settings |
+| Publishable key (`sb_publishable_…`) | Yes, it's public by design | same |
+| Secret / service-role key | **Never** | Nowhere in this app. Only future server jobs |
+| Database password | **Never** | Only GitHub secrets, for the deploy workflow |
+
+`apps/web/.env.local` is git-ignored.
+
+## Repo layout
+
+```
+supabase/migrations/   database changes, applied in order
+supabase/tests/        local Supabase stand-in + the 118 access checks
+scripts/test-db.sh     runs the checks on a throwaway Postgres 16+
+apps/web/              the app (React, TypeScript, Vite, Tailwind, installable PWA)
+.github/workflows/     CI on every push; manual database deploy
+```
+
+## Everyday commands
+
+```
+scripts/test-db.sh                 # database checks (needs Postgres 16+ installed)
+cd apps/web && npm test            # unit tests
+cd apps/web && npm run typecheck   # types
+cd apps/web && npm run build       # production build in apps/web/dist
+```
+
+## Deploying later database changes
+
+After this first one, database changes ship from GitHub, not the SQL editor:
+
+1. Repo **Settings → Secrets and variables → Actions**. Add the secrets `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token) and `SUPABASE_DB_PASSWORD`, and the variable `SUPABASE_PROJECT_REF` (`eohcpmkfxekicefmhuqm`).
+2. Because the first migration went in by hand, tell the CLI once. From a computer with the Supabase CLI, run: `supabase link --project-ref eohcpmkfxekicefmhuqm` then `supabase migration repair 20261202000001 --status applied`.
+3. From then on: **Actions → Deploy database → Run workflow**. It reruns all the access checks first and stops if any fail.
+
+## Rules for every future migration
+
+- Enable row-level security on every new table and revoke everything from `anon`.
+- Grant `authenticated` only the columns people may write. Status, approval, authorship and money fields go through functions.
+- Security-definer functions use `set search_path = ''` and live in `private` unless the app calls them.
+- Add checks to `supabase/tests/` for each new rule. The grant-surface checks at the end of the test file already fail if anything leaks to `anon`.
+- Nothing that sends, posts, pays, signs or publishes runs without a decided approval.
+
+## Next: Phase 1, Catalog, credits and registrations
+
+Songs and recordings with ISRC/ISWC, writers and splits with IPI numbers, credits (producer, engineer, mixer), and a registration tracker for BMI, Songtrust, The MLC, SoundExchange, JACAP, JAMMS and PPL: what's filed, reference numbers and letters of direction. Details are in the build plan doc.

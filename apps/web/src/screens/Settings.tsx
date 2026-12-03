@@ -1,0 +1,169 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Button, ErrorNote, Field, Loading, Note, PageHeader } from '../components/ui'
+import { useAction, useLoad } from '../lib/hooks'
+import { CURRENCY_CODES, currencyName, timeZoneOptions } from '../lib/places'
+import { db, ok, rows } from '../lib/supabase'
+import type { Profile } from '../lib/types'
+import { useWorkspace } from '../workspace'
+
+export function SettingsScreen() {
+  const { me, org } = useWorkspace()
+  return (
+    <div>
+      <PageHeader title="Settings" />
+      <ProfileSettings />
+      {me.role === 'label_admin' ? <LabelSettings key={org.id} /> : null}
+      <section className="mt-10 border-t border-line pt-6">
+        <h2 className="text-lg">Account</h2>
+        <p className="mt-1 text-muted">
+          Signed in as <span className="text-ink">{me.email}</span>.
+        </p>
+        <div className="mt-3">
+          <Button variant="quiet" onClick={() => void db().auth.signOut()}>
+            Sign out
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function ProfileSettings() {
+  const { me, reload } = useWorkspace()
+  const profile = useLoad(async () => {
+    const result = await db().from('profiles').select('id, email, display_name, stage_name, phone').eq('id', me.id).limit(1)
+    return rows<Profile>(result)[0] ?? null
+  }, me.id)
+  const [displayName, setDisplayName] = useState('')
+  const [stageName, setStageName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [saved, setSaved] = useState(false)
+  const action = useAction()
+
+  useEffect(() => {
+    if (!profile.data) return
+    setDisplayName(profile.data.display_name ?? '')
+    setStageName(profile.data.stage_name ?? '')
+    setPhone(profile.data.phone ?? '')
+  }, [profile.data])
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setSaved(false)
+    const done = await action.run(async () => {
+      ok(
+        await db()
+          .from('profiles')
+          .update({
+            display_name: displayName.trim() || null,
+            stage_name: stageName.trim() || null,
+            phone: phone.trim() || null,
+          })
+          .eq('id', me.id),
+      )
+    })
+    if (done) {
+      setSaved(true)
+      reload()
+    }
+  }
+
+  if (profile.loading && !profile.data) return <Loading label="Loading your profile" />
+
+  return (
+    <section>
+      <h2 className="text-lg">Your profile</h2>
+      <p className="mt-1 text-muted">How you appear to your team.</p>
+      <form onSubmit={save} className="mt-4 grid max-w-xl gap-4" noValidate>
+        <Field label="Your name">
+          <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={120} />
+        </Field>
+        <Field label="Stage or producer name" hint="Shown instead of your name when set.">
+          <input className="input" value={stageName} onChange={(e) => setStageName(e.target.value)} maxLength={120} />
+        </Field>
+        <Field label="Phone" hint="Only people on your labels can see this.">
+          <input className="input" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} />
+        </Field>
+        <ErrorNote message={action.error ?? profile.error} />
+        {saved ? <Note>Profile saved.</Note> : null}
+        <div>
+          <Button type="submit" variant="primary" busy={action.busy}>
+            Save profile
+          </Button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function LabelSettings() {
+  const { org, reloadOrgs } = useWorkspace()
+  const [name, setName] = useState(org.name)
+  const [currency, setCurrency] = useState(org.base_currency)
+  const [timeZone, setTimeZone] = useState(org.home_timezone)
+  const [saved, setSaved] = useState(false)
+  const action = useAction()
+  const currencies = CURRENCY_CODES.includes(org.base_currency as (typeof CURRENCY_CODES)[number])
+    ? [...CURRENCY_CODES]
+    : [org.base_currency, ...CURRENCY_CODES]
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setSaved(false)
+    if (!name.trim()) {
+      action.setError('The label needs a name.')
+      return
+    }
+    const done = await action.run(async () => {
+      ok(
+        await db()
+          .from('organizations')
+          .update({ name: name.trim(), base_currency: currency, home_timezone: timeZone })
+          .eq('id', org.id),
+      )
+    })
+    if (done) {
+      setSaved(true)
+      reloadOrgs()
+    }
+  }
+
+  return (
+    <section className="mt-10 border-t border-line pt-6">
+      <h2 className="text-lg">Label</h2>
+      <p className="mt-1 text-muted">
+        Short name <span className="text-ink">{org.slug}</span>. That one is fixed.
+      </p>
+      <form onSubmit={save} className="mt-4 grid max-w-xl gap-4" noValidate>
+        <Field label="Label name">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        </Field>
+        <Field label="Main currency">
+          <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {currencies.map((code) => (
+              <option key={code} value={code}>
+                {code}, {currencyName(code)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Home time zone" hint="Scheduled jobs run on this clock.">
+          <select className="input" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+            {timeZoneOptions(org.home_timezone).map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <ErrorNote message={action.error} />
+        {saved ? <Note>Label settings saved.</Note> : null}
+        <div>
+          <Button type="submit" variant="primary" busy={action.busy}>
+            Save label settings
+          </Button>
+        </div>
+      </form>
+    </section>
+  )
+}

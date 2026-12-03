@@ -1,0 +1,30 @@
+name: Deploy database
+
+# Manual only: Actions tab > Deploy database > Run workflow.
+# Needs repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD,
+# and a repository variable SUPABASE_PROJECT_REF. See HANDOFF.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - name: Prove the access rules before touching the live database
+        run: scripts/test-db.sh
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply new migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          supabase link --project-ref "$PROJECT_REF"
+          supabase db push

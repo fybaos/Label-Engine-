@@ -1,0 +1,329 @@
+@import "tailwindcss";
+
+/* Clean and modern. Monochrome UI; colour only carries meaning:
+   red = overdue, amber = today, green = done. Artists get their own monogram colour.
+   Light and dark follow the device setting. */
+
+:root {
+  --bg: #ffffff;
+  --sunken: #f6f7f9;
+  --raised: #ffffff;
+  --hover: #f0f1f4;
+  --line: #e7e9ed;
+  --line-strong: #d4d7dd;
+  --ink: #15171c;
+  --muted: #5d6470;
+  --faint: #8a909b;
+  --primary: #15171c;
+  --on-primary: #ffffff;
+  --focus: #3e63dd;
+  --danger: #cd2b31;
+  --warn: #a35200;
+  --ok: #18794e;
+  --dot-red: #e5484d;
+  --dot-amber: #f5a524;
+  --dot-green: #30a46c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1013;
+    --sunken: #15161a;
+    --raised: #1a1b20;
+    --hover: #202228;
+    --line: #24262c;
+    --line-strong: #33363e;
+    --ink: #ededf0;
+    --muted: #9ea3ad;
+    --faint: #6d727c;
+    --primary: #ededf0;
+    --on-primary: #0f1013;
+    --focus: #8098f2;
+    --danger: #ff6b70;
+    --warn: #ffb224;
+    --ok: #3dd68c;
+    --dot-red: #ff5d63;
+    --dot-amber: #ffb224;
+    --dot-green: #3dd68c;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    font-feature-settings: "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--focus) 25%, transparent);
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0 0.95rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms, border-color 120ms, color 120ms, opacity 120ms;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .btn-primary:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .btn-quiet {
+    background: var(--raised);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .btn-danger {
+    background: transparent;
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    color: var(--danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 9%, transparent);
+  }
+  .btn-ghost {
+    min-height: 2.25rem;
+    padding: 0 0.6rem;
+    background: transparent;
+    color: var(--muted);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .field {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .field-label {
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--ink);
+  }
+  .field-hint {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 0.5rem;
+    background: var(--raised);
+    color: var(--ink);
+    font-size: 1rem;
+  }
+  @media (min-width: 48rem) {
+    .input {
+      min-height: 2.5rem;
+      font-size: 0.9375rem;
+    }
+  }
+  .input::placeholder {
+    color: var(--faint);
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 2.1rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%238a909b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  textarea.input {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+  .input-sm {
+    min-height: 2.125rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    font-size: 0.875rem;
+  }
+  @media (min-width: 48rem) {
+    .input-sm {
+      min-height: 2rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  /* Round task checkbox that fills green with a tick. */
+  .check {
+    appearance: none;
+    display: inline-block;
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.15rem;
+    border: 1.5px solid var(--faint);
+    border-radius: 9999px;
+    background: transparent no-repeat center / 0.75rem;
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms;
+  }
+  .check:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+  .check:checked {
+    border-color: var(--dot-green);
+    background-color: var(--dot-green);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .check:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  /* Square variant for yes/no settings. */
+  .check-box {
+    border-radius: 0.3rem;
+  }
+
+  .seg {
+    display: inline-flex;
+    gap: 0.15rem;
+    padding: 0.15rem;
+    border-radius: 0.55rem;
+    background: var(--sunken);
+    border: 1px solid var(--line);
+  }
+  .seg > button {
+    min-height: 1.875rem;
+    padding: 0 0.8rem;
+    border-radius: 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .seg > button[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 1.875rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .chip:hover {
+    color: var(--ink);
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .rows > * + * {
+    border-top: 1px solid var(--line);
+  }
+
+  .dot {
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+  }
+
+  /* The one motion moment: a finished task glows green as it settles. */
+  .just-done {
+    animation: settle 900ms ease-out;
+  }
+}
+
+@keyframes settle {
+  from {
+    background-color: color-mix(in srgb, var(--dot-green) 14%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
