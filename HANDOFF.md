@@ -107,11 +107,17 @@ cd apps/web && npm run build       # production build in apps/web/dist
 
 ## Deploying later database changes
 
-After this first one, database changes ship from GitHub, not the SQL editor:
+From now on, database changes ship from GitHub, not the SQL Editor.
 
-1. Repo **Settings → Secrets and variables → Actions**. Add the secrets `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token) and `SUPABASE_DB_PASSWORD`, and the variable `SUPABASE_PROJECT_REF` (`eohcpmkfxekicefmhuqm`).
-2. Because the first migration went in by hand, tell the CLI once. From a computer with the Supabase CLI, run: `supabase link --project-ref eohcpmkfxekicefmhuqm` then `supabase migration repair 20261202000001 --status applied`.
-3. From then on: **Actions → Deploy database → Run workflow**. It reruns all the access checks first and stops if any fail.
+**One-time setup:** create a token in Supabase under **Account → Access Tokens** (name it "GitHub deploys"). Then in GitHub, go to **Label-Engine- → Settings → Secrets and variables → Actions → New repository secret** and add it as `SUPABASE_ACCESS_TOKEN`. Type it into GitHub only, never into chat.
+
+**Each time:** go to **Actions → Deploy database → Run workflow**, or ask Claude to start it. It:
+
+1. reruns all the access checks and stops if any fail
+2. shows which migrations the live project already has
+3. applies only the new ones
+
+The first time, put `20261202000001` in "already applied", because that one was run by hand in the SQL Editor. Tick "Only show what would run" for a dry run.
 
 ## Rules for every future migration
 
