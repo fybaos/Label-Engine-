@@ -28,26 +28,34 @@ Phase 0 of the build plan ("Fyba OS Build Plan" doc): the foundation everything 
 - No sample or fake data anywhere. Every screen shows what's in the database.
 - Checks: TypeScript, 30 unit tests and a production build all pass.
 
-## Your setup (about 10 minutes, on a computer)
+## Live setup (done on 3 Dec 2026)
 
-Use the Fyba OS Supabase account, not Simply Shipped's.
+- **Live app:** https://fyba-os.fybafgm.workers.dev (Cloudflare account Fybafgm, Worker `fyba-os`, deploys on every push to `main`)
+- **Database:** Supabase org "Fyba OS", project "Fyba OS Project" (`eohcpmkfxekicefmhuqm`). The migration has run, and signed-out requests are refused on the live project.
+- **Auth URLs:** Site URL is the live app. Redirect URLs are the live app and `http://localhost:5173`.
 
-1. **Create the database.** In Supabase, open **SQL Editor**, then **New query**. Paste the whole of `supabase/migrations/20261202000001_foundation.sql` and click **Run**, once. To check it worked, run `select count(*) from public.organizations;`. It should say `0`.
-2. **Let codes into the sign-in emails.** Go to **Authentication → Emails → Templates**. In both **Magic link** and **Confirm signup**, add this line to the message and save:
+To sign in, use the email of the Fyba OS Supabase account (see below for why). Fyba OS emails a sign-in link. Open it on the same device.
+
+### Next: an email sender (needed before your team signs in)
+
+On Supabase's built-in sender, sign-in emails only go to people on the Supabase account's own team, about two an hour. The email templates also can't be edited, so the email has a link but no code. To fix both:
+
+1. Create a free account with an email sender such as Resend or Brevo, and verify a sending domain.
+2. In Supabase, go to **Authentication → Emails → SMTP Settings** and enter its SMTP details. Type the password there yourself; never paste it in chat.
+3. Then in **Authentication → Emails → Templates**, add this line to both **Magic link or OTP** and **Confirm sign up**:
    `<p>Your Fyba OS code: <strong>{{ .Token }}</strong></p>`
-   The code matters for the installed phone app, because a tapped link opens your browser instead of the app.
-3. **Tell Supabase where the app lives.** Go to **Authentication → URL Configuration**. Set **Site URL** to `http://localhost:5173` for now. When the app is online, change it to the real address and add that address under **Redirect URLs** too.
-4. **Run it.** You need Node 22 or newer. Then:
-   ```
-   cd apps/web
-   npm install
-   npm run dev
-   ```
-   Open http://localhost:5173 and sign in with the same email as your Supabase account.
 
-### Before your team signs in: an email sender
+The code is what makes the installed iPhone app work. A tapped link opens Safari, not the home-screen app, but a code can be typed into the app. The email-blast module will need the same sender later anyway.
 
-Supabase's built-in sender only emails people on the Supabase account's own team, about two messages an hour. Under **Authentication → Emails → SMTP Settings**, plug in a sender such as Resend, Brevo or Postmark. It's free at your volume. The email-blast module will need one later anyway.
+### Running it on your own computer
+
+You need Node 22 or newer:
+```
+cd apps/web
+npm install
+npm run dev
+```
+Open http://localhost:5173. It uses the same live database.
 
 ### Putting it online: Cloudflare Workers
 
@@ -99,11 +107,17 @@ cd apps/web && npm run build       # production build in apps/web/dist
 
 ## Deploying later database changes
 
-After this first one, database changes ship from GitHub, not the SQL editor:
+From now on, database changes ship from GitHub, not the SQL Editor.
 
-1. Repo **Settings → Secrets and variables → Actions**. Add the secrets `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token) and `SUPABASE_DB_PASSWORD`, and the variable `SUPABASE_PROJECT_REF` (`eohcpmkfxekicefmhuqm`).
-2. Because the first migration went in by hand, tell the CLI once. From a computer with the Supabase CLI, run: `supabase link --project-ref eohcpmkfxekicefmhuqm` then `supabase migration repair 20261202000001 --status applied`.
-3. From then on: **Actions → Deploy database → Run workflow**. It reruns all the access checks first and stops if any fail.
+**One-time setup:** create a token in Supabase under **Account → Access Tokens** (name it "GitHub deploys"). Then in GitHub, go to **Label-Engine- → Settings → Secrets and variables → Actions → New repository secret** and add it as `SUPABASE_ACCESS_TOKEN`. Type it into GitHub only, never into chat.
+
+**Each time:** go to **Actions → Deploy database → Run workflow**, or ask Claude to start it. It:
+
+1. reruns all the access checks and stops if any fail
+2. shows which migrations the live project already has
+3. applies only the new ones
+
+The first time, put `20261202000001` in "already applied", because that one was run by hand in the SQL Editor. Tick "Only show what would run" for a dry run.
 
 ## Rules for every future migration
 
@@ -113,6 +127,29 @@ After this first one, database changes ship from GitHub, not the SQL editor:
 - Add checks to `supabase/tests/` for each new rule. The grant-surface checks at the end of the test file already fail if anything leaks to `anon`.
 - Nothing that sends, posts, pays, signs or publishes runs without a decided approval.
 
-## Next: Phase 1, Catalog, credits and registrations
+## Phase 1: catalog, credits and registrations (built 3 Dec 2026)
 
-Songs and recordings with ISRC/ISWC, writers and splits with IPI numbers, credits (producer, engineer, mixer), and a registration tracker for BMI, Songtrust, The MLC, SoundExchange, JACAP, JAMMS and PPL: what's filed, reference numbers and letters of direction. Details are in the build plan doc.
+**Database** (`supabase/migrations/20261203000001_catalog.sql`)
+
+- Releases (single, EP, album, riddim, compilation) with UPC, catalog number, distributor and status.
+- Recordings with ISRC, length, explicit flag and version (Clean, Instrumental, Radio Edit). Tracks link recordings to releases, so one master can sit on a riddim and its own single.
+- Songs (compositions) with ISWC. Songwriters and splits are saved all at once through `save_work_writers()` and can never total more than 100%.
+- People and companies (writers, producers, publishers) with PRO and IPI. Credits link them to recordings.
+- Registrations for BMI, ASCAP, SESAC, Songtrust, The MLC, SoundExchange, JACAP, JAMMS, PPL, PRS and SOCAN, each with a status, reference number, filing date, and a letter-of-direction flag for SoundExchange.
+- Codes are cleaned on the way in (`us-abc-26-00001` becomes `USABC2600001`) and checked against their real formats.
+- Access follows the artist. Whoever can see an artist sees its catalog. Admins and that artist's manager edit it. Compliance reads everything, and street team sees none of it.
+- **51 more checks** in `supabase/tests/20_catalog.test.sql` (169 in total).
+
+**App:** a new **Catalog** tab.
+
+- **Release list:** status, UPC, and a count of what's left to fix.
+- **Release page:** a "What's missing" list, release details and tracks.
+- **Track panel:** recording, song and splits, credits, and registrations.
+- **What's missing** covers the ISRC, UPC, release date, split totals, writers without a PRO or IPI, registrations with a PRO or Songtrust, The MLC and SoundExchange, the producer's letter of direction, and a clean version. These rules are in `apps/web/src/lib/catalog.ts` and unit-tested.
+- **Import from Symphonic** (admins) reads Symphonic's earnings report CSV and adds every release, track, UPC, ISRC, catalog number and artist it hasn't seen. Running it again only adds what's new.
+
+**To switch it on in the live app:** in Supabase **SQL Editor**, run `supabase/migrations/20261203000001_catalog.sql` once, then merge the pull request. If the migration hasn't run, the Catalog tab shows an error.
+
+## Next: Phase 2, the studio desk
+
+Inquiry, quote (with your floor price), booked session, delivered mixes and stems, paid invoice. After that come release dates and artwork in the catalog, and stream and earnings history from the same Symphonic report.

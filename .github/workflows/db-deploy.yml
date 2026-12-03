@@ -1,30 +1,67 @@
 name: Deploy database
 
-# Manual only: Actions tab > Deploy database > Run workflow.
-# Needs repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD,
-# and a repository variable SUPABASE_PROJECT_REF. See HANDOFF.md.
+# Manual only: Actions > Deploy database > Run workflow (Claude can start it too).
+# Needs one repository secret, SUPABASE_ACCESS_TOKEN
+# (Supabase > Account > Access Tokens). Nothing else is secret here.
 on:
   workflow_dispatch:
+    inputs:
+      already_applied:
+        description: "Migration versions already run by hand in the SQL Editor, to record as applied first (space-separated)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Only show what would run"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: database-deploy
+  cancel-in-progress: false
+
+env:
+  # Fyba OS Project. Not secret: it's part of the project's public URL.
+  PROJECT_REF: eohcpmkfxekicefmhuqm
+  SUPABASE_CLI_VERSION: 3.5.0
 
 jobs:
   deploy:
     runs-on: ubuntu-24.04
     environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+
       - name: Prove the access rules before touching the live database
         run: scripts/test-db.sh
+
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Record migrations that were run by hand
+        if: ${{ inputs.already_applied != '' }}
+        env:
+          VERSIONS: ${{ inputs.already_applied }}
+        run: |
+          for v in $VERSIONS; do
+            if [[ ! "$v" =~ ^[0-9]{14}$ ]]; then echo "Not a migration version: $v"; exit 1; fi
+            supabase migration repair "$v" --status applied --remote="$PROJECT_REF" --yes
+          done
+
+      - name: Migrations on the live project
+        run: supabase migration list --remote="$PROJECT_REF"
+
       - name: Apply new migrations
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          supabase link --project-ref "$PROJECT_REF"
-          supabase db push
+          if [[ "$DRY_RUN" == "true" ]]; then
+            supabase db push --remote="$PROJECT_REF" --dry-run
+          else
+            supabase db push --remote="$PROJECT_REF" --yes
+          fi

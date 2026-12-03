@@ -1,5 +1,7 @@
 -- =============================================================================
 -- Phase 0 foundation tests. Run with scripts/test-db.sh (throwaway Postgres).
+-- Runs first: it creates the tests harness, people and labels that later
+-- test files (20_catalog ...) build on.
 -- Each check prints "ok N - ..." or "not ok N - ...". The run fails if any
 -- check fails.
 --
@@ -502,7 +504,7 @@ select tests.eq((
   select string_agg(p.proname, ',' order by p.proname)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')
-), 'artist_org,can_access_artist,can_manage_artist,has_role,is_member,shares_org_with,user_in_org',
+), 'artist_org,can_access_artist,can_access_work,can_manage_artist,can_manage_work,has_role,is_member,is_society,recording_artist,release_artist,shares_org_with,user_in_org',
   'signed-in people can run only the access-check helpers in private');
 select tests.eq((
   select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
