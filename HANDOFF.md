@@ -8,7 +8,7 @@ Phase 0 of the build plan ("Fyba OS Build Plan" doc): the foundation everything 
 
 - Labels, team roles, artists and who works on them, tasks, approvals.
 - Six roles: label admin, artist manager, artist, collaborator, street team, compliance and legal.
-- Row-level security on every table. Signed-out visitors get nothing. Since Phase 2 there's one exception: a client can open their own job through its link.
+- Row-level security on every table. Signed-out visitors get nothing, with two exceptions: since Phase 2, a client can open their own job through its link; since Phase 3, fans can open a live smart link and sign up.
 - Roles change only through admin functions. Nobody can promote themselves.
 - A label always keeps at least one admin, even if someone deletes accounts directly.
 - Approvals can only be decided by an admin or the artist's own manager, once.
@@ -90,7 +90,7 @@ To deploy by hand from a computer instead: `cd apps/web && npx wrangler login &&
 
 ```
 supabase/migrations/   database changes, applied in order
-supabase/tests/        local Supabase stand-in + 260 access checks (foundation, catalog, studio)
+supabase/tests/        local Supabase stand-in + 325 access checks (foundation, catalog, studio, launch)
 scripts/test-db.sh     runs the checks on a throwaway Postgres 16+
 apps/web/              the app (React, TypeScript, Vite, Tailwind, installable PWA)
 .github/workflows/     CI on every push; manual database deploy
@@ -179,10 +179,40 @@ The first time, put `20261202000001` in "already applied", because that one was 
 
 MP3 encoding uses LAME through `@breezystack/lamejs` (LGPL-3.0). It loads only inside the preview worker, as its own file.
 
-**To switch it on:** run the **Deploy database** workflow on the Phase 2 branch, then merge the pull request.
+**Live since 4 Dec 2026.** The Deploy database workflow applied the studio migration after all its checks passed, then the pull request was merged.
+
+## Phase 3a: the launch kit (built 4 Dec 2026)
+
+**Database** (`supabase/migrations/20261204000001_launch.sql`)
+
+- **Launch plan:** `plan_launch()` puts 11 steps on Today, each timed from the release date, from delivering to Symphonic 4 weeks out through the week-one review. Riddims and compilations get 9, because Spotify won't take editorial pitches for them. Run it again after moving the date: open steps move, finished ones stay put.
+- **Spotify pitch:** one song from the release, up to three genres, styles and moods, and a description of up to 500 characters. It can't be marked as pitched inside the last 7 days.
+- **Smart links:** each release gets an address, a note, artwork, and links per platform. Views, clicks out and sign-ups are counted with the visitor's country. A visitor who repeats the same action within 30 minutes counts once.
+- **Fans:** people who signed up for an artist's email, with the exact words they agreed to. Fans are kept out of the change history so someone can be deleted completely. Only admins and the artist's manager see their emails.
+- **Artwork bucket:** public by path. Only whoever manages the release can write to it.
+- **Signed-out visitors** can now run three more functions: `smart_link()`, `record_link_event()` and `join_list()`.
+- **65 more checks** in `supabase/tests/40_launch.test.sql` (325 in total).
+
+**Worker** (`apps/web/worker/index.ts`): the app's Cloudflare worker now handles `/l/...`. Everything else is still the static app.
+- `/l/<slug>` is a plain HTML page, about 14 KB, so it opens fast on any phone. Before release it shows the artwork, the date and an email sign-up. After release it lists every platform.
+- WhatsApp, Instagram and X read the title, date and 600 px artwork for link previews. Link-preview bots aren't counted as visits.
+- `/l/<slug>/go/<platform>` counts the click with the visitor's country and city, then sends them on.
+- `/l/<slug>/join` adds a fan. It works without JavaScript.
+- It reads data with the public key only. The settings are in `apps/web/wrangler.jsonc`.
+
+**App**
+- **Release page:** artwork, plus a **Launch** box with the date and the smart link's status.
+- **Launch page:**
+  - **Plan:** the dates, with progress taken from Today.
+  - **Spotify pitch:** the 7-day countdown, genre and mood pickers, a first draft built from your notes, and **Copy for Spotify for Artists**.
+  - **Smart link:** the address, artwork upload (resized in the browser to 1200 and 600 px), platform links, and a live switch.
+  - **Find the other platforms:** once a song is out, Odesli (song.link) finds its other links.
+  - **Numbers:** views, people, clicks out, sign-ups, platforms and countries, plus the fans list as a CSV.
+
+**To switch it on:** run **Deploy database** on the Phase 3 branch, then merge. Cloudflare then deploys the worker together with the app.
 
 ## Next
 
 - **Studio extras:** beat leases and exclusives with licence PDFs (a beat sold exclusively can't be leased again), plus a custom producer tag for previews.
-- **Phase 3, the growth engine:** smart links, clips, playlist pitches filed on time, and the rescue loop for low performers, driven by your Symphonic numbers.
+- **Phase 3, the rest of the growth engine:** your Symphonic numbers in the app (which songs, platforms and countries are moving), the rescue loop that turns them into fixes on Today, and the clip maker.
 - **Later phases:** split sheets for e-signature (Phase 5) and online payments (Phase 6).

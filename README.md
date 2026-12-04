@@ -9,7 +9,7 @@ This is **Phase 0, the foundation**: labels, roles, artists, tasks and approvals
 - **Database:** `supabase/migrations`, with checks in `supabase/tests`.
 
 ```
-scripts/test-db.sh                      # 260 database access checks on a throwaway Postgres
+scripts/test-db.sh                      # 325 database access checks on a throwaway Postgres
 cd apps/web && npm install && npm run dev
 ```
 
