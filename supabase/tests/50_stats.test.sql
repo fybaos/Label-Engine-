@@ -70,6 +70,7 @@ select tests.eq((public.stats_overview(tests.id('org')) -> 'songs' -> 0 ->> 'isr
 select tests.eq((public.stats_overview(tests.id('org')) -> 'songs' -> 0 -> 'series' ->> '2019-02'), '1600',
   'each song carries its plays per month');
 select tests.eq(jsonb_array_length(public.stats_overview(tests.id('org'), '2019-03-01') -> 'months'), 1, 'a start month narrows the range');
+select tests.eq(public.stats_overview(tests.id('org')) ->> 'latest_report', '2019-03', 'the newest report month comes back, to judge which months are complete');
 select tests.eq((select x ->> 'country' from jsonb_array_elements(public.stats_song_countries(tests.id('org'), '2019-03-01')) x
                  where x ->> 'isrc' = 'QZES71900001' order by (x ->> 'last')::int desc limit 1), 'ZA',
   'per-country trends show where a song is moving');

@@ -90,7 +90,7 @@ To deploy by hand from a computer instead: `cd apps/web && npx wrangler login &&
 
 ```
 supabase/migrations/   database changes, applied in order
-supabase/tests/        local Supabase stand-in + 325 access checks (foundation, catalog, studio, launch)
+supabase/tests/        local Supabase stand-in + 351 access checks (foundation, catalog, studio, launch, numbers)
 scripts/test-db.sh     runs the checks on a throwaway Postgres 16+
 apps/web/              the app (React, TypeScript, Vite, Tailwind, installable PWA)
 .github/workflows/     CI on every push; manual database deploy
@@ -209,10 +209,31 @@ MP3 encoding uses LAME through `@breezystack/lamejs` (LGPL-3.0). It loads only i
   - **Find the other platforms:** once a song is out, Odesli (song.link) finds its other links.
   - **Numbers:** views, people, clicks out, sign-ups, platforms and countries, plus the fans list as a CSV.
 
-**To switch it on:** run **Deploy database** on the Phase 3 branch, then merge. Cloudflare then deploys the worker together with the app.
+**Live since 4 Dec 2026.** The database deploy ran first, then the merge; Cloudflare deployed the worker with the app.
+
+## Phase 3b: numbers from your Symphonic reports (built 4 Dec 2026)
+
+**Database** (`supabase/migrations/20261204000002_stats.sql`)
+- **Loading reports:** `start_stat_import()` clears the reporting periods a report covers. The rows go in, then `finish_stat_import()` matches them to songs by ISRC. Loading an overlapping report replaces those months, so nothing is counted twice. Voided lines count against plays.
+- **Who sees numbers:** they follow the artist. Artists and their managers see their own songs. Admins and compliance also see rows that match no song. Only admins load reports, and the database (not the uploader) links rows to songs.
+- **Reading numbers:** `stats_overview()` and `stats_song_countries()` run with the caller's rights, so every total includes only what that person may see. `match_stats()` links songs added to the catalog after their report was loaded.
+- **26 more checks** in `supabase/tests/50_stats.test.sql` (351 in total).
+
+**App:** a **Numbers** page, linked from Catalog.
+- **Loading:** an admin loads a Symphonic Earnings Report CSV. It's read in the browser and loaded in batches of 1,000 rows. Your full January 2019 to September 2026 report is 14,477 rows: 846,820 plays and $1,326.60.
+- **Totals:** plays, earnings and per-1,000 rate, for the last 12 months or all time.
+- **Songs:** each with whether it's up or down lately.
+- **Platforms:** grouped into the names people know, each with what it pays per 1,000 plays.
+- **Countries,** and the list of reports loaded.
+- **Which month counts:** each Symphonic report mostly covers the month before it, so trends are judged on the month before the newest report.
+- **What's moving:** these findings follow the plan's rescue playbooks. Each comes with three fixes, and **Add these to Today** spreads them over the next week.
+  - A song growing (at least 1.5 times its usual month).
+  - A song heating up in a country (at least double there).
+  - A song that has slowed (half or less).
+  - A new release that didn't land (under a quarter of your usual first month).
 
 ## Next
 
 - **Studio extras:** beat leases and exclusives with licence PDFs (a beat sold exclusively can't be leased again), plus a custom producer tag for previews.
-- **Phase 3, the rest of the growth engine:** your Symphonic numbers in the app (which songs, platforms and countries are moving), the rescue loop that turns them into fixes on Today, and the clip maker.
+- **Phase 3, last part:** the clip maker (vertical clips from a song's hook, with artwork and lyrics).
 - **Later phases:** split sheets for e-signature (Phase 5) and online payments (Phase 6).

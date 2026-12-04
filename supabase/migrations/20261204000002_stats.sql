@@ -211,7 +211,8 @@ language sql stable security invoker set search_path = '' as $$
     'countries', coalesce((
       select jsonb_agg(jsonb_build_object('country', c.country, 'units', c.units, 'revenue', c.revenue) order by c.units desc)
       from (select country, sum(units) as units, round(sum(revenue), 2) as revenue from s where country is not null group by country) c), '[]'::jsonb),
-    'unmatched', (select count(distinct isrc) from s where isrc is not null and recording_id is null)
+    'unmatched', (select count(distinct isrc) from s where isrc is not null and recording_id is null),
+    'latest_report', (select to_char(max(to_date(reporting_period, 'MON-YY')), 'YYYY-MM') from s where reporting_period ~ '^[A-Z]{3}-[0-9]{2}$')
   )
 $$;
 
