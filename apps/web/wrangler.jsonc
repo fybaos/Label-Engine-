@@ -3,10 +3,23 @@
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "fyba-os",
   "compatibility_date": "2026-12-03",
-  // A static app: no Worker code, just the built files in dist/.
+  // The worker only handles smart links (/l/...); everything else is the
+  // built app in dist/, served as static files.
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/l/*"]
+  },
+  // Public values (the same ones the app ships with). The worker reads live
+  // smart links through the functions signed-out visitors may run.
+  "vars": {
+    "SUPABASE_URL": "https://eohcpmkfxekicefmhuqm.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_50KxZ6h0nRLBuTr36-YoGA__YQ3CbYz"
+  },
+  "observability": {
+    "enabled": true
   },
   // Lets Cloudflare build a preview for each branch and pull request
   // (npx wrangler preview); production still deploys from main.
