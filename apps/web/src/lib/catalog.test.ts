@@ -51,6 +51,7 @@ const release: Release = {
   id: 'rel', org_id: 'org', artist_id: 'artist', title: 'Hawt Of It', version: null, release_type: 'single',
   status: 'planning', release_date: '2027-02-03', upc: null, catalog_number: null, distributor: 'Symphonic',
   label_name: null, notes: null, created_at: '2026-12-03T00:00:00Z',
+  artwork_path: null, artwork_small_path: null, link_slug: null, link_live: false, link_note: null,
 }
 const recording: Recording = {
   id: 'rec', org_id: 'org', artist_id: 'artist', work_id: 'work', title: 'Hawt Of It', version: null,

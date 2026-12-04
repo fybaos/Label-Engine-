@@ -28,6 +28,9 @@ import { friendlyError } from '../lib/text'
 import type { Artist } from '../lib/types'
 import { useWorkspace } from '../workspace'
 import { TrackPanel } from './Track'
+import { LaunchPage } from './Launch'
+import { artworkPublicUrl } from '../lib/artwork'
+import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
 
 export function useCatalogData(): Loaded<CatalogData> {
   const { org } = useWorkspace()
@@ -77,8 +80,18 @@ function initialsOf(title: string): string {
   )
 }
 
-/** Stands in for cover art until artwork upload lands. */
-export function ReleaseTile({ release, size = 48 }: { release: Pick<Release, 'id' | 'artist_id' | 'title'>; size?: number }) {
+/** The release's artwork, or its initials on the artist's colour until artwork is uploaded. */
+export function ReleaseTile({
+  release,
+  size = 48,
+}: {
+  release: Pick<Release, 'id' | 'artist_id' | 'title'> & Partial<Pick<Release, 'artwork_small_path'>>
+  size?: number
+}) {
+  const art = artworkPublicUrl(release.artwork_small_path)
+  if (art) {
+    return <img src={art} alt="" aria-hidden="true" width={size} height={size} loading="lazy" className="flex-none rounded-lg object-cover" style={{ width: size, height: size }} />
+  }
   return (
     <span
       aria-hidden="true"
@@ -136,6 +149,10 @@ export function CatalogScreen({ params }: { params: string[] }) {
   const catalog = useCatalogData()
   if (!catalog.data) {
     return catalog.error ? <ErrorNote message={catalog.error} /> : <Loading label="Loading your catalog" />
+  }
+  if (params[0] && params[1] === 'launch') {
+    const release = catalog.data.releases.find((r) => r.id === params[0])
+    if (release) return <LaunchPage release={release} data={catalog.data} reload={catalog.reload} />
   }
   if (params[0]) return <ReleasePage releaseId={params[0]} data={catalog.data} reload={catalog.reload} />
   return <ReleaseList data={catalog.data} reload={catalog.reload} />
@@ -347,6 +364,8 @@ function ReleasePage({ releaseId, data, reload }: { releaseId: string; data: Cat
         <IssueList issues={issues} />
       </section>
 
+      <LaunchCallout release={release} />
+
       {canManage ? (
         <section className="mb-8">
           <button
@@ -421,6 +440,27 @@ function ReleasePage({ releaseId, data, reload }: { releaseId: string; data: Cat
         {canManage ? <AddTrack release={release} data={data} onAdded={reload} /> : null}
       </section>
     </div>
+  )
+}
+
+function LaunchCallout({ release }: { release: Release }) {
+  const today = dayKey(new Date(), deviceTimeZone())
+  const days = release.release_date ? daysBetween(today, release.release_date) : null
+  const when =
+    days === null ? 'Set a release date and the launch plan lays itself out from it.' : days > 0 ? `Out in ${days} day${days === 1 ? '' : 's'}.` : days === 0 ? 'Out today.' : 'Out now.'
+  const link = release.link_live ? 'Smart link live.' : release.link_slug ? 'Smart link not live yet.' : 'No smart link yet.'
+  return (
+    <section className="mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-sunken px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[0.9375rem]">Launch</h2>
+        <p className="text-sm text-muted">
+          {when} {link}
+        </p>
+      </div>
+      <a className="btn btn-quiet" href={`#/catalog/${release.id}/launch`}>
+        Open the launch plan
+      </a>
+    </section>
   )
 }
 

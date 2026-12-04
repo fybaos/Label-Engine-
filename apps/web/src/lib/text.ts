@@ -47,6 +47,8 @@ export function friendlyError(error: unknown): string {
     if (m.includes('society')) return 'That society is already being tracked here.'
     if (m.includes('work_writers')) return 'That person is already listed with that role.'
     if (m.includes('credits')) return 'That person already has that credit.'
+    if (m.includes('link_slug')) return 'That link address is taken. Try another.'
+    if (m.includes('one_per_platform')) return 'That platform already has a link. Remove the old one first.'
     return 'That already exists.'
   }
   if (m.includes('violates foreign key constraint')) {

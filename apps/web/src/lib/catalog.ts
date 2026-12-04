@@ -50,6 +50,11 @@ export interface Release {
   label_name: string | null
   notes: string | null
   created_at: string
+  artwork_path: string | null
+  artwork_small_path: string | null
+  link_slug: string | null
+  link_live: boolean
+  link_note: string | null
 }
 
 export interface Work {
@@ -122,7 +127,7 @@ export interface CatalogData {
 export const COLUMNS = {
   parties: 'id, org_id, name, kind, email, country, pro, ipi, publisher_name',
   releases:
-    'id, org_id, artist_id, title, version, release_type, status, release_date, upc, catalog_number, distributor, label_name, notes, created_at',
+    'id, org_id, artist_id, title, version, release_type, status, release_date, upc, catalog_number, distributor, label_name, notes, created_at, artwork_path, artwork_small_path, link_slug, link_live, link_note',
   works: 'id, org_id, artist_id, title, iswc',
   recordings: 'id, org_id, artist_id, work_id, title, version, isrc, duration_seconds, explicit',
   tracks: 'id, org_id, release_id, recording_id, disc_number, track_number',
