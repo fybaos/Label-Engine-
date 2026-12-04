@@ -29,6 +29,7 @@ import type { Artist } from '../lib/types'
 import { useWorkspace } from '../workspace'
 import { TrackPanel } from './Track'
 import { LaunchPage } from './Launch'
+import { NumbersPage } from './Numbers'
 import { artworkPublicUrl } from '../lib/artwork'
 import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
 
@@ -150,6 +151,7 @@ export function CatalogScreen({ params }: { params: string[] }) {
   if (!catalog.data) {
     return catalog.error ? <ErrorNote message={catalog.error} /> : <Loading label="Loading your catalog" />
   }
+  if (params[0] === 'numbers') return <NumbersPage data={catalog.data} />
   if (params[0] && params[1] === 'launch') {
     const release = catalog.data.releases.find((r) => r.id === params[0])
     if (release) return <LaunchPage release={release} data={catalog.data} reload={catalog.reload} />
@@ -186,7 +188,14 @@ function ReleaseList({ data, reload }: { data: CatalogData; reload: () => void }
               Import from Symphonic
             </Button>
           ) : null}
+          <a className="btn btn-quiet" href="#/catalog/numbers">
+            Numbers
+          </a>
         </div>
+      ) : !adding && !importing ? (
+        <a className="btn btn-quiet" href="#/catalog/numbers">
+          Numbers
+        </a>
       ) : null}
       {adding ? <AddRelease artists={manageable} onDone={(created) => (created ? reload() : setAdding(false))} /> : null}
       {importing ? (
