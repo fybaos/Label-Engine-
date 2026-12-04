@@ -38,7 +38,12 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
     }
   }, [key, version])
 
-  const reload = useCallback(() => setVersion((v) => v + 1), [])
+  // Loading flips on in the same render as the change that asked for fresh
+  // data, so a screen never briefly treats "not loaded yet" as "not there".
+  const reload = useCallback(() => {
+    setLoading(true)
+    setVersion((v) => v + 1)
+  }, [])
   return { data, error, loading, reload }
 }
 
@@ -62,8 +67,8 @@ export function useAction() {
   return { busy, error, setError, run }
 }
 
-export type Route = 'today' | 'catalog' | 'artists' | 'team' | 'settings'
-const ROUTES: readonly Route[] = ['today', 'catalog', 'artists', 'team', 'settings']
+export type Route = 'today' | 'studio' | 'catalog' | 'artists' | 'team' | 'settings'
+const ROUTES: readonly Route[] = ['today', 'studio', 'catalog', 'artists', 'team', 'settings']
 
 function readRoute(): { route: Route; params: string[] } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)

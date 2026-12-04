@@ -70,6 +70,6 @@ describe('summarize', () => {
     expect(summarize({ overdue: [1, 2], today: [1], upcoming: [], someday: [] })).toBe('2 overdue and 1 due today.')
     expect(summarize({ overdue: [], today: [1], upcoming: [], someday: [] })).toBe('1 due today.')
     expect(summarize({ overdue: [], today: [], upcoming: [1], someday: [] })).toBe('Nothing due today.')
-    expect(summarize({ overdue: [], today: [], upcoming: [], someday: [] })).toBe('Nothing on the desk yet.')
+    expect(summarize({ overdue: [], today: [], upcoming: [], someday: [] })).toBe('No tasks yet.')
   })
 })

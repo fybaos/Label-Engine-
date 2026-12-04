@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Disc3, ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
-import { Wordmark } from './components/ui'
+import { Disc3, Headphones, ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
+import { canSeeStudio } from './lib/roles'
 import { db, rows, supabase } from './lib/supabase'
 import type { Membership, Organization } from './lib/types'
 import { ArtistsScreen } from './screens/Artists'
-import { CatalogScreen } from './screens/Catalog'
 import { CreateLabel, FullPageError, SetupNeeded, SignIn, Splash } from './screens/Entry'
 import { SettingsScreen } from './screens/Settings'
 import { TeamScreen } from './screens/Team'
 import { TodayScreen } from './screens/Today'
 import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } from './workspace'
+
+// Bigger screens load when first opened, so the app (and a client's link) starts fast.
+const CatalogScreen = lazy(() => import('./screens/Catalog').then((m) => ({ default: m.CatalogScreen })))
+const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ default: m.StudioScreen })))
+const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
 
 const ORG_KEY = 'fyba-os.current-label'
 
@@ -31,8 +36,27 @@ function storeOrg(orgId: string) {
   }
 }
 
+/** A client's job link: #/c/<token>. Opens without signing in. */
+function readClientToken(): string | null {
+  const match = /^#\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i.exec(window.location.hash)
+  return match?.[1] ?? null
+}
+
 export default function App() {
+  const [clientToken, setClientToken] = useState(readClientToken)
+  useEffect(() => {
+    const onChange = () => setClientToken(readClientToken())
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
   if (!supabase) return <SetupNeeded />
+  if (clientToken) {
+    return (
+      <Suspense fallback={<Splash />}>
+        <ClientLinkPage key={clientToken} token={clientToken} />
+      </Suspense>
+    )
+  }
   return <AuthGate />
 }
 
@@ -140,13 +164,27 @@ function OrgWorkspace({
   )
 }
 
-const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
-  { route: 'today', label: 'Today', icon: ListChecks },
-  { route: 'catalog', label: 'Catalog', icon: Disc3 },
-  { route: 'artists', label: 'Artists', icon: MicVocal },
-  { route: 'team', label: 'Team', icon: Users },
-  { route: 'settings', label: 'Settings', icon: Settings },
-]
+interface NavItem {
+  route: Route
+  label: string
+  icon: LucideIcon
+}
+
+const TODAY: NavItem = { route: 'today', label: 'Today', icon: ListChecks }
+const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
+const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
+const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
+const TEAM: NavItem = { route: 'team', label: 'Team', icon: Users }
+const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings }
+
+/** The sidebar lists everything; the phone tab bar keeps to five. */
+function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
+  if (canSeeStudio(role)) {
+    return { side: [TODAY, STUDIO, CATALOG, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, STUDIO, CATALOG, ARTISTS, SETTINGS] }
+  }
+  const all = [TODAY, CATALOG, ARTISTS, TEAM, SETTINGS]
+  return { side: all, tabs: all }
+}
 
 function LabelSwitcher({ value }: { value: WorkspaceValue }) {
   if (value.orgs.length < 2) {
@@ -171,15 +209,28 @@ function LabelSwitcher({ value }: { value: WorkspaceValue }) {
 function Shell() {
   const { route, params } = useRoute()
   const workspace = useWorkspace()
+  const nav = navFor(workspace.me.role)
 
   useEffect(() => {
-    const label = NAV.find((n) => n.route === route)?.label ?? 'Today'
+    const label = nav.side.find((n) => n.route === route)?.label ?? 'Today'
     document.title = `${label} – Fyba OS`
     window.scrollTo({ top: 0 })
   }, [route, params[0]])
 
   const screen =
-    route === 'catalog' ? <CatalogScreen params={params} /> : route === 'artists' ? <ArtistsScreen /> : route === 'team' ? <TeamScreen /> : route === 'settings' ? <SettingsScreen /> : <TodayScreen />
+    route === 'studio' ? (
+      <StudioScreen params={params} />
+    ) : route === 'catalog' ? (
+      <CatalogScreen params={params} />
+    ) : route === 'artists' ? (
+      <ArtistsScreen />
+    ) : route === 'team' ? (
+      <TeamScreen />
+    ) : route === 'settings' ? (
+      <SettingsScreen />
+    ) : (
+      <TodayScreen />
+    )
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
@@ -199,7 +250,7 @@ function Shell() {
           <LabelSwitcher value={workspace} />
         </div>
         <nav aria-label="Main" className="grid gap-0.5">
-          {NAV.map(({ route: r, label, icon: Icon }) => (
+          {nav.side.map(({ route: r, label, icon: Icon }) => (
             <a
               key={r}
               href={`#/${r}`}
@@ -223,14 +274,16 @@ function Shell() {
       </header>
 
       <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
-        <div className="mx-auto w-full max-w-3xl">{screen}</div>
+        <div className="mx-auto w-full max-w-3xl">
+          <Suspense fallback={<Loading />}>{screen}</Suspense>
+        </div>
       </main>
 
       <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {NAV.map(({ route: r, label, icon: Icon }) => (
+        {nav.tabs.map(({ route: r, label, icon: Icon }) => (
           <a
             key={r}
             href={`#/${r}`}

@@ -107,7 +107,7 @@ export function summarize(groups: TaskGroups<unknown>): string {
   if (groups.today.length) bits.push(`${groups.today.length} due today`)
   if (!bits.length) {
     const later = groups.upcoming.length + groups.someday.length
-    return later ? 'Nothing due today.' : 'Nothing on the desk yet.'
+    return later ? 'Nothing due today.' : 'No tasks yet.'
   }
   return `${bits.join(' and ')}.`.replace(/^./, (c) => c.toUpperCase())
 }

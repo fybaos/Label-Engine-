@@ -69,3 +69,13 @@ export function canEditTask(
 export function canDeleteTask(role: AppRole, task: Pick<Task, 'created_by'>, me: string): boolean {
   return role === 'label_admin' || task.created_by === me
 }
+
+/** The studio desk (prices, clients, money) is run by label admins. */
+export function canRunStudio(role: AppRole): boolean {
+  return role === 'label_admin'
+}
+
+/** Compliance can read the studio desk too. */
+export function canSeeStudio(role: AppRole): boolean {
+  return role === 'label_admin' || role === 'compliance_legal'
+}
