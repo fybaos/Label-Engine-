@@ -8,7 +8,7 @@ Phase 0 of the build plan ("Fyba OS Build Plan" doc): the foundation everything 
 
 - Labels, team roles, artists and who works on them, tasks, approvals.
 - Six roles: label admin, artist manager, artist, collaborator, street team, compliance and legal.
-- Row-level security on every table. Signed-out visitors get nothing.
+- Row-level security on every table. Signed-out visitors get nothing. Since Phase 2 there's one exception: a client can open their own job through its link.
 - Roles change only through admin functions. Nobody can promote themselves.
 - A label always keeps at least one admin, even if someone deletes accounts directly.
 - Approvals can only be decided by an admin or the artist's own manager, once.
@@ -90,7 +90,7 @@ To deploy by hand from a computer instead: `cd apps/web && npx wrangler login &&
 
 ```
 supabase/migrations/   database changes, applied in order
-supabase/tests/        local Supabase stand-in + the 118 access checks
+supabase/tests/        local Supabase stand-in + 260 access checks (foundation, catalog, studio)
 scripts/test-db.sh     runs the checks on a throwaway Postgres 16+
 apps/web/              the app (React, TypeScript, Vite, Tailwind, installable PWA)
 .github/workflows/     CI on every push; manual database deploy
@@ -148,8 +148,41 @@ The first time, put `20261202000001` in "already applied", because that one was 
 - **What's missing** covers the ISRC, UPC, release date, split totals, writers without a PRO or IPI, registrations with a PRO or Songtrust, The MLC and SoundExchange, the producer's letter of direction, and a clean version. These rules are in `apps/web/src/lib/catalog.ts` and unit-tested.
 - **Import from Symphonic** (admins) reads Symphonic's earnings report CSV and adds every release, track, UPC, ISRC, catalog number and artist it hasn't seen. Running it again only adds what's new.
 
-**To switch it on in the live app:** in Supabase **SQL Editor**, run `supabase/migrations/20261203000001_catalog.sql` once, then merge the pull request. If the migration hasn't run, the Catalog tab shows an error.
+**Live since 3 Dec 2026.** The Deploy database workflow ran all the checks and applied the catalog migration, then the pull request was merged and Cloudflare published it.
 
-## Next: Phase 2, the studio desk
+## Phase 2: the studio desk (built 4 Dec 2026)
 
-Inquiry, quote (with your floor price), booked session, delivered mixes and stems, paid invoice. After that come release dates and artwork in the catalog, and stream and earnings history from the same Symphonic report.
+**Database** (`supabase/migrations/20261203000002_studio.sql`)
+
+- **Rate card:** a price and a floor (the least you'll take) per service: production, beat lease, exclusive beat, songwriting, recording by the hour, mixing, mastering, feature. Any currency, so JMD and USD prices sit side by side.
+- **Clients and jobs.** A job moves from inquiry to quote sent, booked, in progress, delivered and done, or didn't go ahead. Booking a session or delivering a version moves it along, and every stage change stamps its own date.
+- **Quotes:** lines copy their floor from the rate card. `send_quote()` refuses a quote under your floor unless you confirm it. Totals come from one view, `job_money`, so the app, Today and the client link always agree.
+- **Sessions, versions, payments, invoices:** delivered versions are numbered and carry revision notes and sign-off. Payments can be deposits, payments or refunds. `issue_invoice()` numbers invoices in order from the starting number you choose.
+- **The client link:** every job has an unguessable link. A signed-out visitor can run only four functions: read their own job, accept the quote, ask for changes on the newest version, and sign off. They never see floor prices, private notes, contact details or other jobs. Links to the full-quality files stay hidden until the balance is paid, unless you release them early. `reset_client_link()` cuts off an old link.
+- **Previews bucket** in Supabase Storage holds watermarked MP3s at unguessable paths, up to 25 MB each. Only label admins can write to it, and nobody can list it.
+- **Access:** only label admins run the desk. Compliance can read it. Managers, artists and street team see none of it.
+- **91 more checks** in `supabase/tests/30_studio.test.sql` (260 in total).
+
+**App**
+
+- **Studio tab** (admins and compliance): jobs grouped by stage, each with the one thing it needs next, plus what's still to collect.
+- **Log an inquiry:** the client, what they want, where it came from, their message and the deadline. One tap prices it from your rate card.
+- **Job page:**
+  - **Quote:** lines with a warning when you're under your floor, plus discount, deposit and terms. A ready-made quote message goes out by WhatsApp, DM or email.
+  - **Work:** sessions, and deliveries with preview players and revision rounds.
+  - **Money:** payments, balance, invoice, and releasing files early.
+  - **Admin:** the client link, details and private notes.
+- **Watermarked previews:** pick the mix (WAV, MP3, FLAC or M4A). The browser lays a soft two-note bell over it every 25 seconds, dips the music under it, and encodes a 128 kbps MP3. Only the preview is uploaded. The full-quality file stays on your computer and goes out as a Drive, Dropbox or WeTransfer link.
+- **Client link page:** the client accepts the quote, sees sessions in their own time zone, plays previews, asks for changes and signs off. It also shows the invoice with how to pay, prints or saves as a PDF, and unlocks the full-quality files once paid.
+- **Today** shows studio sessions for today and tomorrow, and the jobs waiting on you.
+- **Rate card and terms:** prices and floors, your usual currency, deposit, revision rounds, how long quotes stay valid, how to pay you, your terms, and the invoice prefix and first number.
+
+MP3 encoding uses LAME through `@breezystack/lamejs` (LGPL-3.0). It loads only inside the preview worker, as its own file.
+
+**To switch it on:** run the **Deploy database** workflow on the Phase 2 branch, then merge the pull request.
+
+## Next
+
+- **Studio extras:** beat leases and exclusives with licence PDFs (a beat sold exclusively can't be leased again), plus a custom producer tag for previews.
+- **Phase 3, the growth engine:** smart links, clips, playlist pitches filed on time, and the rescue loop for low performers, driven by your Symphonic numbers.
+- **Later phases:** split sheets for e-signature (Phase 5) and online payments (Phase 6).

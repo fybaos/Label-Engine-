@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import type { Artist } from '../lib/types'
 
 /** The mark: an F drawn as level-meter bars. */
@@ -161,5 +162,14 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
     <p role="status" className="py-6 text-muted">
       {label}…
     </p>
+  )
+}
+
+export function BackLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+      <ArrowLeft size={16} aria-hidden="true" />
+      {children}
+    </a>
   )
 }

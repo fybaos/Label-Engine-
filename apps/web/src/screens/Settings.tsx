@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, ErrorNote, Field, Loading, Note, PageHeader } from '../components/ui'
 import { useAction, useLoad } from '../lib/hooks'
+import { canSeeStudio } from '../lib/roles'
 import { CURRENCY_CODES, currencyName, timeZoneOptions } from '../lib/places'
 import { db, ok, rows } from '../lib/supabase'
 import type { Profile } from '../lib/types'
@@ -11,6 +12,13 @@ export function SettingsScreen() {
   return (
     <div>
       <PageHeader title="Settings" />
+      {canSeeStudio(me.role) ? (
+        <p className="-mt-3 mb-6 md:hidden">
+          <a className="btn btn-quiet" href="#/team">
+            Team and access
+          </a>
+        </p>
+      ) : null}
       <ProfileSettings />
       {me.role === 'label_admin' ? <LabelSettings key={org.id} /> : null}
       <section className="mt-10 border-t border-line pt-6">

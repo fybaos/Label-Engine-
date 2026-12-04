@@ -157,6 +157,7 @@
   .field {
     display: grid;
     gap: 0.35rem;
+    align-content: start;
     min-width: 0;
   }
   .field-label {

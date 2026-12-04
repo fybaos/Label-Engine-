@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArtistChip, Button, Empty, ErrorNote, Field, Loading, PageHeader, SectionTitle, type DotTone } from '../components/ui'
 import { useAction, useLoad, useNow } from '../lib/hooks'
-import { canDecide, canDeleteTask, canEditTask } from '../lib/roles'
+import { canDecide, canDeleteTask, canEditTask, canRunStudio } from '../lib/roles'
 import { db, ok, rows } from '../lib/supabase'
 import { describeDue, groupTasks, isOpen, PRIORITY_LABELS, STATUS_LABELS, summarize, type DueTone } from '../lib/tasks'
-import { addDays, dayKey, deviceTimeZone, endOfDayISO, formatLongDate, startOfDayISO, timeAgo } from '../lib/time'
+import { addDays, dayKey, deviceTimeZone, endOfDayISO, formatLongDate, startOfDayISO, timeAgo, zoneLabel } from '../lib/time'
 import {
   APPROVAL_COLUMNS,
   TASK_COLUMNS,
@@ -14,6 +14,7 @@ import {
   type TaskStatus,
 } from '../lib/types'
 import { useWorkspace } from '../workspace'
+import { StudioToday } from './StudioToday'
 
 const KIND_LABELS: Record<string, string> = {
   post_publish: 'Publish a post',
@@ -119,6 +120,8 @@ export function TodayScreen() {
         </section>
       )}
 
+      {canRunStudio(me.role) ? <StudioToday now={now} timeZone={timeZone} /> : null}
+
       <QuickAdd timeZone={timeZone} onAdded={today.reload} />
 
       {hasTeam && (
@@ -139,7 +142,7 @@ export function TodayScreen() {
 
       {today.data && visible.length === 0 && (
         <div className="mt-6">
-          <Empty title={scope === 'mine' ? 'Nothing assigned to you' : 'Nothing on the desk yet'}>
+          <Empty title={scope === 'mine' ? 'Nothing assigned to you' : 'No tasks yet'}>
             {scope === 'mine'
               ? 'Switch to Everything to see the whole label.'
               : 'Add the first task above: a session to book, stems to send, a mix to bounce, a split sheet to chase.'}
@@ -201,7 +204,7 @@ export function TodayScreen() {
       )}
 
       <p className="mt-10 text-sm text-muted">
-        {memberName(me.id)} on {org.name}. Times shown in {timeZone.replace(/_/g, ' ')}.
+        {memberName(me.id)} on {org.name}. Times are {zoneLabel(timeZone)}.
       </p>
     </div>
   )

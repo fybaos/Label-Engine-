@@ -123,3 +123,9 @@ export function timeAgo(iso: string, now: Date): string {
   const days = Math.round(hours / 24)
   return days === 1 ? 'yesterday' : `${days} days ago`
 }
+
+/** "Jamaica time", "New York time", "London time". */
+export function zoneLabel(timeZone: string): string {
+  const place = timeZone.split('/').pop() ?? timeZone
+  return `${place.replace(/_/g, ' ')} time`
+}
