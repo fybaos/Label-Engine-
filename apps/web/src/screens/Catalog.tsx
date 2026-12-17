@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
 import { artistColour, Button, Dot, Empty, ErrorNote, Field, Loading, PageHeader } from '../components/ui'
 import {
@@ -29,6 +29,9 @@ import type { Artist } from '../lib/types'
 import { useWorkspace } from '../workspace'
 import { TrackPanel } from './Track'
 import { LaunchPage } from './Launch'
+
+// The clip maker is big and rarely opened, so it loads on its own.
+const ClipMaker = lazy(() => import('./Clip').then((m) => ({ default: m.ClipMaker })))
 import { NumbersPage } from './Numbers'
 import { artworkPublicUrl } from '../lib/artwork'
 import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
@@ -152,6 +155,10 @@ export function CatalogScreen({ params }: { params: string[] }) {
     return catalog.error ? <ErrorNote message={catalog.error} /> : <Loading label="Loading your catalog" />
   }
   if (params[0] === 'numbers') return <NumbersPage data={catalog.data} />
+  if (params[0] && params[1] === 'clip') {
+    const release = catalog.data.releases.find((r) => r.id === params[0])
+    if (release) return <ClipMaker release={release} />
+  }
   if (params[0] && params[1] === 'launch') {
     const release = catalog.data.releases.find((r) => r.id === params[0])
     if (release) return <LaunchPage release={release} data={catalog.data} reload={catalog.reload} />
@@ -468,6 +475,9 @@ function LaunchCallout({ release }: { release: Release }) {
       </div>
       <a className="btn btn-quiet" href={`#/catalog/${release.id}/launch`}>
         Open the launch plan
+      </a>
+      <a className="btn btn-ghost" href={`#/catalog/${release.id}/clip`}>
+        Make a clip
       </a>
     </section>
   )

@@ -148,6 +148,14 @@ export function LaunchPage({ release, data, reload }: { release: Release; data: 
             <PitchSection release={release} data={data} pitch={launch.data.pitch} artist={artist} today={today} canManage={canManage} onChanged={refresh} />
           ) : null}
           <SmartLinkSection release={release} links={launch.data.links} artist={artist} today={today} canManage={canManage} onChanged={refresh} />
+          <Section title="Clips">
+            <p className="text-muted">
+              Make a short video of the hook with the artwork and lyrics for Reels, TikTok, Shorts and WhatsApp status.
+            </p>
+            <a className="btn btn-quiet mt-3" href={`#/catalog/${release.id}/clip`}>
+              Make a clip
+            </a>
+          </Section>
           <NumbersSection release={release} launch={launch.data} today={today} />
         </>
       )}
