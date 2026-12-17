@@ -43,6 +43,11 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      # Linking saves the project's connection pooler address, so the CLI can
+      # reach the database over IPv4 (GitHub's runners have no IPv6).
+      - name: Link the live project
+        run: supabase link --project-ref "$PROJECT_REF"
+
       - name: Record migrations that were run by hand
         if: ${{ inputs.already_applied != '' }}
         env:
@@ -50,18 +55,18 @@ jobs:
         run: |
           for v in $VERSIONS; do
             if [[ ! "$v" =~ ^[0-9]{14}$ ]]; then echo "Not a migration version: $v"; exit 1; fi
-            supabase migration repair "$v" --status applied --remote="$PROJECT_REF" --yes
+            supabase migration repair "$v" --status applied --linked --yes
           done
 
       - name: Migrations on the live project
-        run: supabase migration list --remote="$PROJECT_REF"
+        run: supabase migration list --linked
 
       - name: Apply new migrations
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [[ "$DRY_RUN" == "true" ]]; then
-            supabase db push --remote="$PROJECT_REF" --dry-run
+            supabase db push --linked --dry-run
           else
-            supabase db push --remote="$PROJECT_REF" --yes
+            supabase db push --linked --yes
           fi
