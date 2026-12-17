@@ -74,3 +74,31 @@ export function floatTo16(samples: Float32Array): Int16Array {
   }
   return out
 }
+
+export const MAX_TAG_SECONDS = 6
+
+/**
+ * Gets a producer tag ready to lay over a preview: mixed to mono, silence
+ * trimmed from both ends, cut to 6 s with a short fade, peak set to `level`.
+ */
+export function prepareTag(channels: Float32Array[], sampleRate: number, level = 0.5): Float32Array {
+  const length = channels[0]?.length ?? 0
+  const mono = new Float32Array(length)
+  for (const channel of channels) for (let i = 0; i < length; i++) mono[i] = (mono[i] ?? 0) + (channel[i] ?? 0) / channels.length
+  const threshold = 0.01
+  let start = 0
+  while (start < length && Math.abs(mono[start] ?? 0) < threshold) start++
+  let end = length
+  while (end > start && Math.abs(mono[end - 1] ?? 0) < threshold) end--
+  const trimmed = mono.slice(start, Math.min(end, start + Math.round(MAX_TAG_SECONDS * sampleRate)))
+  let peak = 0
+  for (const s of trimmed) peak = Math.max(peak, Math.abs(s))
+  if (peak === 0) return new Float32Array(0)
+  const gain = level / peak
+  const fade = Math.min(Math.round(0.02 * sampleRate), Math.floor(trimmed.length / 2))
+  for (let i = 0; i < trimmed.length; i++) {
+    const edge = Math.min(1, i / (fade || 1), (trimmed.length - 1 - i) / (fade || 1))
+    trimmed[i] = (trimmed[i] ?? 0) * gain * Math.max(0, edge)
+  }
+  return trimmed
+}

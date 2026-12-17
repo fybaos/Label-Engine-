@@ -1,3 +1,4 @@
+import { BEAT_COLUMNS, LICENCE_COLUMNS } from './beats'
 import { useLoad, type Loaded } from './hooks'
 import { STUDIO_COLUMNS, type StudioData, type StudioSettings } from './studio'
 import { db, rows, value } from './supabase'
@@ -9,7 +10,7 @@ export function useStudioData(): Loaded<StudioData> {
   return useLoad<StudioData>(async () => {
     const client = db()
     const q = (table: string, columns: string) => client.from(table).select(columns).eq('org_id', org.id).limit(5000)
-    const [settings, rates, clients, jobs, lines, sessions, versions, payments] = await Promise.all([
+    const [settings, rates, clients, jobs, lines, sessions, versions, payments, beats, licences] = await Promise.all([
       client.from('studio_settings').select(STUDIO_COLUMNS.settings).eq('org_id', org.id).maybeSingle(),
       q('rates', STUDIO_COLUMNS.rates).order('position').order('name'),
       q('clients', STUDIO_COLUMNS.clients).order('name'),
@@ -18,6 +19,8 @@ export function useStudioData(): Loaded<StudioData> {
       q('job_sessions', STUDIO_COLUMNS.sessions),
       q('job_versions', STUDIO_COLUMNS.versions),
       q('job_payments', STUDIO_COLUMNS.payments),
+      q('beats', BEAT_COLUMNS).order('title'),
+      q('beat_licences', LICENCE_COLUMNS).order('created_at'),
     ])
     return {
       settings: value<StudioSettings | null>(settings),
@@ -28,6 +31,8 @@ export function useStudioData(): Loaded<StudioData> {
       sessions: rows(sessions),
       versions: rows(versions),
       payments: rows(payments),
+      beats: rows(beats),
+      licences: rows(licences),
     }
   }, org.id)
 }
