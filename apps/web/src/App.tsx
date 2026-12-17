@@ -17,6 +17,7 @@ import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } fro
 const CatalogScreen = lazy(() => import('./screens/Catalog').then((m) => ({ default: m.CatalogScreen })))
 const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ default: m.StudioScreen })))
 const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
+const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
 
 const ORG_KEY = 'fyba-os.current-label'
 
@@ -36,24 +37,31 @@ function storeOrg(orgId: string) {
   }
 }
 
-/** A client's job link: #/c/<token>. Opens without signing in. */
-function readClientToken(): string | null {
-  const match = /^#\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i.exec(window.location.hash)
-  return match?.[1] ?? null
+const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\b'
+
+/** Links that open without signing in: a client's job (#/c/<token>) or a writer's split sheet (#/s/<token>). */
+function readPublicLink(): { kind: 'client' | 'sign'; token: string } | null {
+  const match = new RegExp(`^#/(c|s)/${UUID}`, 'i').exec(window.location.hash)
+  if (!match?.[1] || !match[2]) return null
+  return { kind: match[1].toLowerCase() === 'c' ? 'client' : 'sign', token: match[2] }
 }
 
 export default function App() {
-  const [clientToken, setClientToken] = useState(readClientToken)
+  const [link, setLink] = useState(readPublicLink)
   useEffect(() => {
-    const onChange = () => setClientToken(readClientToken())
+    const onChange = () => setLink(readPublicLink())
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
   if (!supabase) return <SetupNeeded />
-  if (clientToken) {
+  if (link) {
     return (
       <Suspense fallback={<Splash />}>
-        <ClientLinkPage key={clientToken} token={clientToken} />
+        {link.kind === 'client' ? (
+          <ClientLinkPage key={link.token} token={link.token} />
+        ) : (
+          <SplitSignPage key={link.token} token={link.token} />
+        )}
       </Suspense>
     )
   }

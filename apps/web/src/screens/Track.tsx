@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Button, ErrorNote, Field } from '../components/ui'
+import { PrintSheetButton, SplitSheetDocument } from '../components/SplitSheetDocument'
+import { Button, Dot, ErrorNote, Field } from '../components/ui'
 import {
   cleanCode,
   CREDIT_ROLE_LABELS,
@@ -27,8 +28,19 @@ import {
   type Work,
   type WriterRole,
 } from '../lib/catalog'
-import { useAction } from '../lib/hooks'
-import { db, ok, rows } from '../lib/supabase'
+import { useAction, useLoad } from '../lib/hooks'
+import {
+  formatShare,
+  SHEET_COLUMNS,
+  sheetMatches,
+  sheetProgress,
+  SIGNATURE_COLUMNS,
+  signingLink,
+  signingMessage,
+  type SplitSheet,
+  type SplitSignature,
+} from '../lib/splits'
+import { db, ok, rows, value } from '../lib/supabase'
 import { useWorkspace } from '../workspace'
 import { IssueList } from './Catalog'
 
@@ -216,9 +228,278 @@ function SongSection({
         </p>
       )}
       <WritersEditor work={work} data={data} canManage={canManage} onChanged={onChanged} />
+      <SplitSheetSection work={work} data={data} canManage={canManage} />
     </section>
   )
 }
+// -----------------------------------------------------------------------------
+// Split sheet: freeze the splits and get every writer's signature
+// -----------------------------------------------------------------------------
+interface SheetData {
+  sheets: SplitSheet[]
+  signatures: SplitSignature[]
+}
+
+function SplitSheetSection({ work, data, canManage }: { work: Work; data: CatalogData; canManage: boolean }) {
+  const { org } = useWorkspace()
+  const sheets = useLoad<SheetData>(async () => {
+    const client = db()
+    const [sheetRows, signatureRows] = await Promise.all([
+      client.from('split_sheets').select(SHEET_COLUMNS).eq('work_id', work.id).order('sent_at', { ascending: false }).limit(20),
+      client.from('split_signatures').select(SIGNATURE_COLUMNS).eq('work_id', work.id).limit(200),
+    ])
+    return { sheets: rows<SplitSheet>(sheetRows), signatures: rows<SplitSignature>(signatureRows) }
+  }, work.id)
+  const action = useAction()
+  const [note, setNote] = useState('')
+  const [sending, setSending] = useState(false)
+  const writers = data.writers.filter((w) => w.work_id === work.id)
+  const total = splitTotal(writers)
+  const current = sheets.data?.sheets.find((s) => s.status !== 'void')
+  const older = sheets.data?.sheets.filter((s) => s !== current) ?? []
+  const matches = current ? sheetMatches(current.snapshot, writers) : false
+
+  async function send(event: FormEvent) {
+    event.preventDefault()
+    const sent = await action.run(async () => {
+      value(await db().rpc('send_split_sheet', { p_work: work.id, p_note: note.trim() || null }))
+    })
+    if (sent) {
+      setSending(false)
+      setNote('')
+      sheets.reload()
+    }
+  }
+
+  if (!writers.length && !sheets.data?.sheets.length) return null
+
+  return (
+    <div className="mt-6 rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="font-semibold">Split sheet</h4>
+        {current ? (
+          <span className="flex items-center gap-1.5 text-sm text-muted">
+            <Dot tone={current.status === 'signed' ? 'green' : 'amber'} />
+            {sheetProgress(current.status, sheets.data?.signatures.filter((s) => s.sheet_id === current.id) ?? [])}
+          </span>
+        ) : null}
+      </div>
+      {!current ? (
+        <p className="mt-1 text-sm text-muted">
+          Get every writer to sign off on these splits before release. Each gets their own link; no account needed.
+        </p>
+      ) : null}
+      {current && !matches ? (
+        <p className="mt-2 text-sm text-warn">
+          The splits changed since this sheet went out. Send a new one so everyone signs what’s true now.
+        </p>
+      ) : null}
+      {sheets.error ? <ErrorNote message={sheets.error} /> : null}
+
+      {current ? (
+        <SheetBlock
+          sheet={current}
+          signatures={sheets.data?.signatures.filter((s) => s.sheet_id === current.id) ?? []}
+          canManage={canManage}
+          from={org.name}
+          onChanged={sheets.reload}
+        />
+      ) : null}
+
+      {canManage && !sending && (!current || !matches) ? (
+        <div className="mt-3">
+          <Button variant={current ? 'quiet' : 'primary'} disabled={total !== 100} onClick={() => setSending(true)}>
+            {current ? 'Send a new split sheet' : 'Send for signatures'}
+          </Button>
+          {total !== 100 ? <p className="mt-1 text-sm text-muted">The shares must total 100% first.</p> : null}
+        </div>
+      ) : null}
+      {sending ? (
+        <form onSubmit={send} className="mt-3 grid gap-3">
+          <Field label="A note for the writers" hint="Optional. Shown at the top of the sheet.">
+            <textarea className="input min-h-16" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+          </Field>
+          <p className="text-sm text-muted">
+            This freezes the splits as they are now{current ? ' and replaces the open sheet' : ''}. You then share each writer’s
+            link yourself, by WhatsApp or email.
+          </p>
+          <ErrorNote message={action.error} />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Freeze and get links
+            </Button>
+            <Button variant="ghost" onClick={() => setSending(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {older.length ? (
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-medium text-muted">Earlier sheets ({older.length})</summary>
+          <ul className="mt-2 grid gap-1 text-sm text-muted">
+            {older.map((s) => (
+              <li key={s.id}>
+                Sent {new Date(s.sent_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}:{' '}
+                {s.status === 'void' ? `void${s.void_reason ? ` (${s.void_reason})` : ''}` : 'signed'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
+interface SigningLink {
+  signature_id: string
+  name: string
+  token: string
+  email: string | null
+}
+
+function SheetBlock({
+  sheet,
+  signatures,
+  canManage,
+  from,
+  onChanged,
+}: {
+  sheet: SplitSheet
+  signatures: SplitSignature[]
+  canManage: boolean
+  from: string
+  onChanged: () => void
+}) {
+  const action = useAction()
+  const [links, setLinks] = useState<SigningLink[] | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [voiding, setVoiding] = useState(false)
+  const [reason, setReason] = useState('')
+
+  async function showLinks() {
+    await action.run(async () => setLinks(value<SigningLink[]>(await db().rpc('split_sheet_links', { p_sheet: sheet.id }))))
+  }
+  async function voidSheet(event: FormEvent) {
+    event.preventDefault()
+    const done = await action.run(async () => {
+      value(await db().rpc('void_split_sheet', { p_sheet: sheet.id, p_reason: reason.trim() }))
+    })
+    if (done) onChanged()
+  }
+  function copy(text: string, label: string) {
+    const done = () => {
+      setCopied(label)
+      window.setTimeout(() => setCopied((c) => (c === label ? null : c)), 2500)
+    }
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => window.prompt('Copy this:', text))
+    else window.prompt('Copy this:', text)
+  }
+
+  return (
+    <div className="mt-3">
+      <ul className="grid gap-1.5">
+        {signatures
+          .slice()
+          .sort((a, b) => b.share - a.share)
+          .map((s) => {
+            const link = links?.find((l) => l.signature_id === s.id)
+            const url = link ? signingLink(link.token) : null
+            const message = url ? signingMessage({ writer: s.name, song: sheet.snapshot.work.title, share: s.share, link: url, from }) : ''
+            return (
+              <li key={s.id} className="text-sm">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Dot tone={s.signed_at ? 'green' : s.declined_at ? 'red' : 'none'} />
+                  <span className="font-medium">{s.name}</span>
+                  <span className="text-muted">{formatShare(s.share)}</span>
+                  <span className="text-muted">
+                    {s.signed_at
+                      ? `signed ${new Date(s.signed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+                      : s.declined_at
+                        ? 'says something’s wrong'
+                        : s.viewed_at
+                          ? 'opened, not signed'
+                          : 'not opened yet'}
+                  </span>
+                  {url && !s.signed_at && sheet.status === 'out' ? (
+                    <span className="ml-auto flex flex-wrap gap-1">
+                      <button type="button" className="btn btn-ghost px-2 py-1 text-sm" onClick={() => copy(message, s.id)}>
+                        {copied === s.id ? 'Copied' : 'Copy message'}
+                      </button>
+                      <a className="btn btn-ghost px-2 py-1 text-sm" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+                        WhatsApp
+                      </a>
+                      {link?.email ? (
+                        <a
+                          className="btn btn-ghost px-2 py-1 text-sm"
+                          href={`mailto:${link.email}?subject=${encodeURIComponent(`Split sheet: ${sheet.snapshot.work.title}`)}&body=${encodeURIComponent(message)}`}
+                        >
+                          Email
+                        </a>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
+                {s.declined_at && !s.signed_at && s.decline_reason ? (
+                  <p className="mt-1 whitespace-pre-line rounded-lg bg-sunken px-3 py-2">“{s.decline_reason}”</p>
+                ) : null}
+              </li>
+            )
+          })}
+      </ul>
+
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium text-muted">Read the sheet</summary>
+        <div className="mt-3 rounded-xl border border-line p-4">
+          <SplitSheetDocument
+            id={sheet.id}
+            snapshot={sheet.snapshot}
+            fingerprint={sheet.fingerprint}
+            sentAt={sheet.sent_at}
+            signers={signatures.slice().sort((a, b) => b.share - a.share)}
+            voided={sheet.status === 'void'}
+          />
+        </div>
+        <div className="mt-2">
+          <PrintSheetButton id={sheet.id} />
+        </div>
+      </details>
+
+      {canManage ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {sheet.status === 'out' && !links ? (
+            <Button variant="quiet" busy={action.busy} onClick={() => void showLinks()}>
+              Get signing links
+            </Button>
+          ) : null}
+          {!voiding ? (
+            <Button variant="ghost" onClick={() => setVoiding(true)}>
+              Withdraw this sheet
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {voiding ? (
+        <form onSubmit={voidSheet} className="mt-3 grid gap-3">
+          <Field label="Why is it being withdrawn?">
+            <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" variant="danger" busy={action.busy}>
+              Withdraw
+            </Button>
+            <Button variant="ghost" onClick={() => setVoiding(false)}>
+              Keep it
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      <ErrorNote message={action.error} />
+    </div>
+  )
+}
+
 
 function WorkForm({ work, onChanged }: { work: Work; onChanged: () => void }) {
   const [title, setTitle] = useState(work.title)
