@@ -328,3 +328,18 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing one document (a licence, a split sheet) on its own. */
+@media print {
+  body.print-one * {
+    visibility: hidden;
+  }
+  body.print-one .print-target,
+  body.print-one .print-target * {
+    visibility: visible;
+  }
+  body.print-one .print-target {
+    position: absolute;
+    inset: 0 0 auto 0;
+  }
+}

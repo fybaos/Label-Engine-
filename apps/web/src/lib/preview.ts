@@ -1,6 +1,6 @@
 // Makes the watermarked MP3 preview in the browser. The full-quality file
 // never leaves your computer; only the preview is uploaded.
-import { addWatermark, bellSamples, PREVIEW_SAMPLE_RATE, tagTimes } from './watermark'
+import { addWatermark, bellSamples, MAX_TAG_SECONDS, prepareTag, PREVIEW_SAMPLE_RATE, tagTimes } from './watermark'
 
 export interface Preview {
   blob: Blob
@@ -11,32 +11,67 @@ const MAX_SECONDS = 20 * 60
 
 export type PreviewStage = 'reading' | 'watermarking' | 'encoding'
 
-/** Decodes the file, lays the bell over it, and encodes a 128 kbps MP3. */
-export async function makePreview(
-  file: File,
-  onProgress?: (stage: PreviewStage, fraction: number) => void,
-): Promise<Preview> {
-  onProgress?.('reading', 0)
-  const bytes = await file.arrayBuffer()
-  let decoded: AudioBuffer
+async function decode(bytes: ArrayBuffer): Promise<AudioBuffer> {
   try {
     // Decoding through an offline context at 44.1 kHz also resamples 48k/96k files.
-    decoded = await new OfflineAudioContext(2, 1, PREVIEW_SAMPLE_RATE).decodeAudioData(bytes)
+    return await new OfflineAudioContext(2, 1, PREVIEW_SAMPLE_RATE).decodeAudioData(bytes)
   } catch {
     throw new Error('That file can’t be read as audio here. Try a WAV, MP3, FLAC or M4A.')
   }
-  if (decoded.duration > MAX_SECONDS) throw new Error('Previews are for songs up to 20 minutes long.')
+}
 
-  onProgress?.('watermarking', 0)
+function channelsOf(decoded: AudioBuffer): Float32Array[] {
   // Copies, so the arrays can be handed to the worker.
   const channels = [decoded.getChannelData(0).slice()]
   if (decoded.numberOfChannels > 1) channels.push(decoded.getChannelData(1).slice())
-  addWatermark(channels, decoded.sampleRate, bellSamples(decoded.sampleRate), tagTimes(decoded.duration))
+  return channels
+}
+
+/** Your producer tag, ready to lay over previews (from its public address). */
+export async function loadTag(url: string): Promise<Float32Array> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Your producer tag couldn’t be loaded. Try again, or remove it on the rate card page.')
+  const decoded = await decode(await response.arrayBuffer())
+  return prepareTag(channelsOf(decoded), decoded.sampleRate)
+}
+
+/**
+ * Decodes the file, lays the watermark over it (your producer tag if you have
+ * one, otherwise the bell), and encodes a 128 kbps MP3.
+ */
+export async function makePreview(
+  file: File,
+  onProgress?: (stage: PreviewStage, fraction: number) => void,
+  tag?: Float32Array | null,
+): Promise<Preview> {
+  onProgress?.('reading', 0)
+  const decoded = await decode(await file.arrayBuffer())
+  if (decoded.duration > MAX_SECONDS) throw new Error('Previews are for songs up to 20 minutes long.')
+
+  onProgress?.('watermarking', 0)
+  const channels = channelsOf(decoded)
+  const mark = tag && tag.length ? tag : bellSamples(decoded.sampleRate)
+  addWatermark(channels, decoded.sampleRate, mark, tagTimes(decoded.duration))
 
   onProgress?.('encoding', 0)
   const chunks = await encodeInWorker(channels, decoded.sampleRate, (f) => onProgress?.('encoding', f))
   return { blob: new Blob(chunks as BlobPart[], { type: 'audio/mpeg' }), seconds: Math.round(decoded.duration * 100) / 100 }
 }
+
+/** Turns an uploaded voice tag into a small, trimmed MP3 to keep. */
+export async function makeTagFile(file: File): Promise<Preview> {
+  const decoded = await decode(await file.arrayBuffer())
+  if (decoded.duration > 30) throw new Error('A producer tag should be a few seconds long. Trim it to under 6 seconds.')
+  const tag = prepareTag(channelsOf(decoded), decoded.sampleRate, 0.9)
+  if (!tag.length) throw new Error('That file is silent.')
+  const chunks = await encodeInWorker([tag], decoded.sampleRate, () => undefined)
+  return {
+    blob: new Blob(chunks as BlobPart[], { type: 'audio/mpeg' }),
+    seconds: Math.round((tag.length / decoded.sampleRate) * 100) / 100,
+  }
+}
+
+export { MAX_TAG_SECONDS }
 
 function encodeInWorker(channels: Float32Array[], sampleRate: number, onProgress: (fraction: number) => void): Promise<Uint8Array[]> {
   return new Promise((resolve, reject) => {

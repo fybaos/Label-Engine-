@@ -1,9 +1,22 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Copy, ExternalLink, Mail, MessageCircle } from 'lucide-react'
+import { LicenceDocument, PrintLicenceButton } from '../components/LicenceDocument'
 import { BackLink, Button, Dot, Empty, ErrorNote, Field, Loading, Note, SectionTitle } from '../components/ui'
+import {
+  beatAvailability,
+  DEFAULT_TERMS,
+  KIND_LABELS,
+  licenceLabel,
+  licenceView,
+  parseLimit,
+  STATUS_LABELS,
+  type Licence,
+  type LicenceKind,
+  type LicenceView,
+} from '../lib/beats'
 import { useAction, useNow, type Loaded } from '../lib/hooks'
 import { CURRENCIES, formatMoney, moneyInput, parseMoney } from '../lib/money'
-import { formatSeconds, makePreview, type PreviewStage } from '../lib/preview'
+import { formatSeconds, loadTag, makePreview, type PreviewStage } from '../lib/preview'
 import {
   bundleJobs,
   clientLink,
@@ -76,6 +89,7 @@ export function JobPage({ jobId, studio }: { jobId: string; studio: Loaded<Studi
       <JobHeader {...props} />
       <QuoteSection {...props} />
       <SessionsSection {...props} />
+      <LicencesSection {...props} />
       <DeliveriesSection {...props} />
       <MoneySection {...props} />
       <ClientLinkSection {...props} />
@@ -861,7 +875,7 @@ export function previewUrl(path: string): string {
   return db().storage.from('previews').getPublicUrl(path).data.publicUrl
 }
 
-function DeliveriesSection({ bundle, runs, reload }: SectionProps) {
+function DeliveriesSection({ bundle, data, runs, reload }: SectionProps) {
   const { job, versions, money } = bundle
   const [delivering, setDelivering] = useState(false)
   const over = money.revisionsUsed > job.revisions_included
@@ -882,7 +896,7 @@ function DeliveriesSection({ bundle, runs, reload }: SectionProps) {
           {over ? '. Extra rounds are billable under your terms.' : '.'}
         </p>
       ) : null}
-      {delivering ? <DeliverForm bundle={bundle} onDone={(saved) => (setDelivering(false), saved && reload())} /> : null}
+      {delivering ? <DeliverForm bundle={bundle} tagPath={data.settings?.tag_path ?? null} onDone={(saved) => (setDelivering(false), saved && reload())} /> : null}
       {versions.length === 0 && !delivering ? (
         <p className="text-muted">Nothing delivered yet. Each version gets a watermarked preview the client can play from their link.</p>
       ) : null}
@@ -1057,7 +1071,7 @@ const STAGE_TEXT: Record<PreviewStage, string> = {
   encoding: 'Making the preview',
 }
 
-function DeliverForm({ bundle, onDone }: { bundle: JobBundle; onDone: (saved: boolean) => void }) {
+function DeliverForm({ bundle, tagPath, onDone }: { bundle: JobBundle; tagPath: string | null; onDone: (saved: boolean) => void }) {
   const { org } = useWorkspace()
   const action = useAction()
   const next = (bundle.versions[0]?.number ?? 0) + 1
@@ -1084,8 +1098,12 @@ function DeliverForm({ bundle, onDone }: { bundle: JobBundle; onDone: (saved: bo
       let previewPath: string | null = null
       let seconds: number | null = null
       if (file) {
-        const preview = await makePreview(file, (stage, fraction) =>
-          setProgress(`${STAGE_TEXT[stage]}${stage === 'encoding' ? ` ${Math.round(fraction * 100)}%` : ''}…`),
+        if (tagPath) setProgress('Loading your producer tag…')
+        const tag = tagPath ? await loadTag(previewUrl(tagPath)) : null
+        const preview = await makePreview(
+          file,
+          (stage, fraction) => setProgress(`${STAGE_TEXT[stage]}${stage === 'encoding' ? ` ${Math.round(fraction * 100)}%` : ''}…`),
+          tag,
         )
         setProgress('Uploading the preview…')
         previewPath = `${bundle.job.preview_key}/${crypto.randomUUID()}.mp3`
@@ -1152,6 +1170,401 @@ function DeliverForm({ bundle, onDone }: { bundle: JobBundle; onDone: (saved: bo
           Deliver
         </Button>
         <Button variant="ghost" onClick={() => onDone(false)} disabled={action.busy}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+// -----------------------------------------------------------------------------
+// Beat licences sold on this job
+// -----------------------------------------------------------------------------
+function LicencesSection({ bundle, data, runs, reload }: SectionProps) {
+  const { org } = useWorkspace()
+  const licences = data.licences.filter((l) => l.job_id === bundle.job.id)
+  const [adding, setAdding] = useState(false)
+  const sellsBeat = bundle.lines.some((l) => l.service === 'beat_lease' || l.service === 'beat_exclusive')
+  if (!licences.length && !sellsBeat && !adding) {
+    return runs && data.beats.length ? (
+      <Section title="Beat licences">
+        <Button variant="ghost" onClick={() => setAdding(true)}>
+          Add a beat licence
+        </Button>
+      </Section>
+    ) : null
+  }
+  const licensor = data.settings?.business_name?.trim() || org.name
+  const beats = new Map(data.beats.map((b) => [b.id, b]))
+  return (
+    <Section
+      title="Beat licences"
+      aside={
+        runs && !adding ? (
+          <Button variant="ghost" onClick={() => setAdding(true)}>
+            Add a licence
+          </Button>
+        ) : null
+      }
+    >
+      {adding ? <NewLicenceForm bundle={bundle} data={data} onDone={(saved) => (setAdding(false), saved && reload())} /> : null}
+      {licences.length === 0 && !adding ? (
+        <p className="text-muted">
+          {data.beats.length ? 'No licence yet. Add one so the buyer can sign it from their link.' : 'Add the beat on the Beats page first, then its licence here.'}
+        </p>
+      ) : null}
+      <ul className="rows">
+        {licences.map((licence) => (
+          <LicenceRow key={licence.id} licence={licence} view={licenceView(licence, beats.get(licence.beat_id), licensor)} runs={runs} reload={reload} />
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
+function LicenceRow({ licence, view, runs, reload }: { licence: Licence; view: LicenceView; runs: boolean; reload: () => void }) {
+  const action = useAction()
+  const [mode, setMode] = useState<'view' | 'edit' | 'issue' | 'void' | 'delete'>('view')
+  const [reason, setReason] = useState('')
+  const tone = licence.status === 'signed' ? 'green' : licence.status === 'issued' ? 'amber' : 'none'
+
+  async function issue() {
+    const done = await action.run(async () => {
+      value(await db().rpc('issue_licence', { p_licence: licence.id }))
+    })
+    if (done) (setMode('view'), reload())
+  }
+  async function voidIt(event: FormEvent) {
+    event.preventDefault()
+    const done = await action.run(async () => {
+      value(await db().rpc('void_licence', { p_licence: licence.id, p_reason: reason.trim() }))
+    })
+    if (done) (setMode('view'), reload())
+  }
+  async function remove() {
+    const done = await action.run(async () => ok(await db().from('beat_licences').delete().eq('id', licence.id)))
+    if (done) reload()
+  }
+
+  return (
+    <li className="py-4">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="font-medium">
+          {licenceLabel(licence.number)}: {KIND_LABELS[licence.kind]} of {view.beat_title}
+        </p>
+        <p className="flex items-center gap-1.5 text-sm text-muted">
+          <Dot tone={tone} />
+          {STATUS_LABELS[licence.status]}
+        </p>
+      </div>
+      <p className="text-sm text-muted">
+        To {licence.licensee_name}
+        {licence.artist_name ? ` (${licence.artist_name})` : ''}, {formatMoney(licence.price_cents, licence.currency)}
+        {licence.void_reason ? `. Voided: ${licence.void_reason}` : ''}
+      </p>
+
+      {mode === 'edit' ? (
+        <LicenceTermsForm licence={licence} onDone={(saved) => (setMode('view'), saved && reload())} />
+      ) : (
+        <details className="mt-3" open={licence.status === 'draft'}>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Read the licence</summary>
+          <div className="mt-3 rounded-xl border border-line p-4">
+            <LicenceDocument view={view} />
+          </div>
+          {licence.status !== 'draft' ? (
+            <div className="mt-2">
+              <PrintLicenceButton id={licence.id} />
+            </div>
+          ) : null}
+        </details>
+      )}
+
+      {runs && mode === 'view' ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {licence.status === 'draft' ? (
+            <>
+              <Button variant="primary" onClick={() => setMode('issue')}>
+                Issue it
+              </Button>
+              <Button variant="quiet" onClick={() => setMode('edit')}>
+                Change the terms
+              </Button>
+              <Button variant="ghost" onClick={() => setMode('delete')}>
+                Delete draft
+              </Button>
+            </>
+          ) : licence.status !== 'void' ? (
+            <Button variant="ghost" onClick={() => setMode('void')}>
+              Void it
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {mode === 'issue' ? (
+        <div className="mt-3 rounded-xl bg-sunken p-4">
+          <p className="font-medium">Issue {KIND_LABELS[licence.kind].toLowerCase()} licence?</p>
+          <p className="mt-1 text-sm text-muted">
+            It gets the next licence number and its terms lock. The buyer can then read and sign it from their link.
+            {licence.kind === 'exclusive' ? ' The beat comes off sale for good unless you void this.' : ''}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button variant="primary" busy={action.busy} onClick={() => void issue()}>
+              Issue
+            </Button>
+            <Button variant="ghost" onClick={() => setMode('view')}>
+              Not yet
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {mode === 'void' ? (
+        <form onSubmit={voidIt} className="mt-3 grid gap-3 rounded-xl bg-sunken p-4">
+          <Field label="Why is it being voided?" hint="The buyer sees it marked void. Issue a new licence if the deal changed.">
+            <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" variant="danger" busy={action.busy}>
+              Void licence
+            </Button>
+            <Button variant="ghost" onClick={() => setMode('view')}>
+              Keep it
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {mode === 'delete' ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="text-sm">Delete this draft?</p>
+          <Button variant="danger" busy={action.busy} onClick={() => void remove()}>
+            Delete
+          </Button>
+          <Button variant="ghost" onClick={() => setMode('view')}>
+            Keep it
+          </Button>
+        </div>
+      ) : null}
+      <ErrorNote message={action.error} />
+    </li>
+  )
+}
+
+function NewLicenceForm({ bundle, data, onDone }: { bundle: JobBundle; data: StudioData; onDone: (saved: boolean) => void }) {
+  const { org } = useWorkspace()
+  const action = useAction()
+  const open = data.beats.filter((b) => beatAvailability(b).open)
+  const [beatId, setBeatId] = useState(open[0]?.id ?? '')
+  const [kind, setKind] = useState<LicenceKind>(bundle.lines.some((l) => l.service === 'beat_exclusive') ? 'exclusive' : 'lease')
+  const beat = open.find((b) => b.id === beatId)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!beat) return action.setError('Pick a beat that’s still for sale.')
+    const line = bundle.lines.find((l) => l.service === (kind === 'lease' ? 'beat_lease' : 'beat_exclusive'))
+    const price = line ? lineTotal(line) : ((kind === 'lease' ? beat.lease_price_cents : beat.exclusive_price_cents) ?? 0)
+    const saved = await action.run(async () =>
+      ok(
+        await db()
+          .from('beat_licences')
+          .insert({
+            org_id: org.id,
+            beat_id: beat.id,
+            job_id: bundle.job.id,
+            kind,
+            licensee_name: bundle.client?.name ?? 'Client',
+            currency: line ? bundle.job.currency : beat.currency,
+            price_cents: price,
+            credit_line: data.settings?.business_name ? `Prod. by ${data.settings.business_name}` : null,
+            ...DEFAULT_TERMS[kind],
+          }),
+      ),
+    )
+    if (saved) onDone(true)
+  }
+
+  if (!open.length) {
+    return (
+      <div className="mb-4 rounded-xl border border-line p-4">
+        <p className="text-muted">No beats are for sale. Add one on the <a className="underline" href="#/studio/beats">Beats page</a>.</p>
+        <Button variant="ghost" className="mt-2" onClick={() => onDone(false)}>
+          Close
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <form onSubmit={submit} className="mb-4 grid gap-4 rounded-xl border border-line p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Beat">
+          <select className="input" value={beatId} onChange={(e) => setBeatId(e.target.value)}>
+            {open.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Licence">
+          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as LicenceKind)}>
+            <option value="lease">Lease (non-exclusive)</option>
+            <option value="exclusive">Exclusive</option>
+          </select>
+        </Field>
+      </div>
+      <p className="text-sm text-muted">It starts as a draft with your usual terms. You can change them before issuing.</p>
+      <ErrorNote message={action.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" busy={action.busy}>
+          Draft the licence
+        </Button>
+        <Button variant="ghost" onClick={() => onDone(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function limitInput(limit: number | null): string {
+  return limit === null ? '' : String(limit)
+}
+
+function LicenceTermsForm({ licence, onDone }: { licence: Licence; onDone: (saved: boolean) => void }) {
+  const action = useAction()
+  const [kind, setKind] = useState<LicenceKind>(licence.kind)
+  const [licensee, setLicensee] = useState(licence.licensee_name)
+  const [artist, setArtist] = useState(licence.artist_name ?? '')
+  const [song, setSong] = useState(licence.song_title ?? '')
+  const [price, setPrice] = useState(moneyInput(licence.price_cents))
+  const [streams, setStreams] = useState(limitInput(licence.stream_limit))
+  const [sales, setSales] = useState(limitInput(licence.sales_limit))
+  const [videos, setVideos] = useState(limitInput(licence.video_limit))
+  const [radio, setRadio] = useState(licence.radio)
+  const [live, setLive] = useState(licence.live_shows)
+  const [years, setYears] = useState(licence.term_years ? String(licence.term_years) : '')
+  const [publishing, setPublishing] = useState(String(licence.publishing_percent))
+  const [master, setMaster] = useState(String(licence.master_percent))
+  const [credit, setCredit] = useState(licence.credit_line ?? '')
+  const [law, setLaw] = useState(licence.governing_law ?? '')
+  const [extra, setExtra] = useState(licence.extra_terms ?? '')
+
+  function switchKind(next: LicenceKind) {
+    setKind(next)
+    const terms = DEFAULT_TERMS[next]
+    setStreams(limitInput(terms.stream_limit))
+    setSales(limitInput(terms.sales_limit))
+    setVideos(limitInput(terms.video_limit))
+    setYears(terms.term_years ? String(terms.term_years) : '')
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!licensee.trim()) return action.setError('Add the buyer’s legal name.')
+    const cents = parseMoney(price)
+    if (cents === null) return action.setError('The price is an amount like 50 or 1,500.')
+    const limits = [parseLimit(streams), parseLimit(sales), parseLimit(videos)]
+    if (limits.includes('bad')) return action.setError('Limits are whole numbers. Leave one empty for unlimited.')
+    const [streamLimit, salesLimit, videoLimit] = limits as (number | null)[]
+    if (streamLimit === 0 || salesLimit === 0) return action.setError('Stream and sales limits must be above 0. Leave empty for unlimited.')
+    const term = years.trim() ? Number(years) : null
+    if (term !== null && (!Number.isInteger(term) || term < 1 || term > 99)) return action.setError('The term is 1 to 99 years, or empty for no end.')
+    const pub = Number(publishing)
+    const mas = Number(master)
+    if (!(pub >= 0 && pub <= 100) || !(mas >= 0 && mas <= 100)) return action.setError('Shares are percentages from 0 to 100.')
+    const saved = await action.run(async () =>
+      ok(
+        await db()
+          .from('beat_licences')
+          .update({
+            kind,
+            licensee_name: licensee.trim(),
+            artist_name: artist.trim() || null,
+            song_title: song.trim() || null,
+            price_cents: cents,
+            stream_limit: streamLimit ?? null,
+            sales_limit: salesLimit ?? null,
+            video_limit: videoLimit ?? null,
+            radio,
+            live_shows: live,
+            term_years: term,
+            publishing_percent: pub,
+            master_percent: mas,
+            credit_line: credit.trim() || null,
+            governing_law: law.trim() || null,
+            extra_terms: extra.trim() || null,
+          })
+          .eq('id', licence.id),
+      ),
+    )
+    if (saved) onDone(true)
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 grid gap-4 rounded-xl border border-line p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Licence">
+          <select className="input" value={kind} onChange={(e) => switchKind(e.target.value as LicenceKind)}>
+            <option value="lease">Lease (non-exclusive)</option>
+            <option value="exclusive">Exclusive</option>
+          </select>
+        </Field>
+        <Field label={`Price (${licence.currency})`}>
+          <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </Field>
+        <Field label="Buyer’s legal name">
+          <input className="input" value={licensee} onChange={(e) => setLicensee(e.target.value)} maxLength={160} />
+        </Field>
+        <Field label="Artist name, if different">
+          <input className="input" value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={120} />
+        </Field>
+        <Field label="Song title, if known">
+          <input className="input" value={song} onChange={(e) => setSong(e.target.value)} maxLength={200} />
+        </Field>
+        <Field label="Credit line" hint="Like “Prod. by Fyba”.">
+          <input className="input" value={credit} onChange={(e) => setCredit(e.target.value)} maxLength={200} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Field label="Streams" hint="Empty = unlimited">
+          <input className="input" inputMode="numeric" value={streams} onChange={(e) => setStreams(e.target.value)} />
+        </Field>
+        <Field label="Sales" hint="Empty = unlimited">
+          <input className="input" inputMode="numeric" value={sales} onChange={(e) => setSales(e.target.value)} />
+        </Field>
+        <Field label="Music videos" hint="Empty = unlimited">
+          <input className="input" inputMode="numeric" value={videos} onChange={(e) => setVideos(e.target.value)} />
+        </Field>
+        <Field label="Years" hint="Empty = no end">
+          <input className="input" inputMode="numeric" value={years} onChange={(e) => setYears(e.target.value)} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-5">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={radio} onChange={(e) => setRadio(e.target.checked)} /> Radio and TV
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live shows
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <Field label="Your publishing share (%)">
+          <input className="input" inputMode="decimal" value={publishing} onChange={(e) => setPublishing(e.target.value)} />
+        </Field>
+        <Field label="Your master royalty (%)">
+          <input className="input" inputMode="decimal" value={master} onChange={(e) => setMaster(e.target.value)} />
+        </Field>
+        <Field label="Laws of">
+          <input className="input" value={law} onChange={(e) => setLaw(e.target.value)} maxLength={80} placeholder="Jamaica" />
+        </Field>
+      </div>
+      <Field label="Anything else agreed">
+        <textarea className="input min-h-16" value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={4000} />
+      </Field>
+      <ErrorNote message={action.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" busy={action.busy}>
+          Save terms
+        </Button>
+        <Button variant="ghost" onClick={() => onDone(false)}>
           Cancel
         </Button>
       </div>

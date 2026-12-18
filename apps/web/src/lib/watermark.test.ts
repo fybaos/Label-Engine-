@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodeMp3Chunks } from './mp3'
-import { addWatermark, bellSamples, floatTo16, tagTimes } from './watermark'
+import { addWatermark, bellSamples, floatTo16, prepareTag, tagTimes } from './watermark'
 import { formatSeconds } from './preview'
 
 describe('watermark timing', () => {
@@ -61,5 +61,26 @@ describe('MP3 encoding', () => {
     expect(formatSeconds(201.5)).toBe('3:22')
     expect(formatSeconds(59)).toBe('0:59')
     expect(formatSeconds(null)).toBe('')
+  })
+})
+
+describe('producer tag', () => {
+  it('mixes to mono, trims silence and sets the level', () => {
+    const rate = 1000
+    const left = new Float32Array(3000)
+    const right = new Float32Array(3000)
+    for (let i = 1000; i < 2000; i++) {
+      left[i] = 0.2
+      right[i] = 0.2
+    }
+    const tag = prepareTag([left, right], rate, 0.5)
+    expect(tag.length).toBe(1000)
+    expect(Math.max(...tag)).toBeCloseTo(0.5)
+    expect(tag[0]).toBe(0)
+  })
+  it('cuts long tags to 6 seconds and returns nothing for silence', () => {
+    const rate = 100
+    expect(prepareTag([new Float32Array(2000).fill(0.3)], rate).length).toBe(600)
+    expect(prepareTag([new Float32Array(500)], rate).length).toBe(0)
   })
 })

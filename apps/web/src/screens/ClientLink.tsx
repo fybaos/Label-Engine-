@@ -3,7 +3,9 @@
 // safe for the client to see (public.client_job).
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Download, Printer } from 'lucide-react'
+import { LicenceDocument, PrintLicenceButton } from '../components/LicenceDocument'
 import { Button, Dot, ErrorNote, Field } from '../components/ui'
+import type { LicenceView } from '../lib/beats'
 import { useAction, useLoad } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { formatSeconds } from '../lib/preview'
@@ -113,6 +115,7 @@ export function ClientLinkPage({ token }: { token: string }) {
       <QuoteCard data={data} token={token} reload={view.reload} />
       <Sessions data={data} />
       <Listen data={data} token={token} reload={view.reload} />
+      <Licences token={token} />
       <Files data={data} />
     </Page>
   )
@@ -448,5 +451,69 @@ function Files({ data }: { data: ClientView }) {
         </p>
       )}
     </Card>
+  )
+}
+
+/** Beat licences on this job: read, sign, print. */
+function Licences({ token }: { token: string }) {
+  const list = useLoad<LicenceView[]>(async () => value<LicenceView[]>(await db().rpc('client_licences', { p_token: token })) ?? [], token)
+  const licences = list.data ?? []
+  if (!licences.length) return null
+  return (
+    <Card title={licences.length === 1 ? 'Your licence' : 'Your licences'}>
+      <div className="grid gap-10">
+        {licences.map((licence) => (
+          <LicenceBlock key={licence.id} licence={licence} token={token} reload={list.reload} />
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function LicenceBlock({ licence, token, reload }: { licence: LicenceView; token: string; reload: () => void }) {
+  const action = useAction()
+  const [name, setName] = useState('')
+  const [agreed, setAgreed] = useState(false)
+
+  async function sign(event: FormEvent) {
+    event.preventDefault()
+    if (!agreed) return action.setError('Tick the box to say you agree to the licence.')
+    if (!name.trim()) return action.setError('Type your full name to sign.')
+    const signed = await action.run(async () => {
+      value(await db().rpc('client_sign_licence', { p_token: token, p_licence: licence.id, p_name: name.trim() }))
+    })
+    if (signed) reload()
+  }
+
+  return (
+    <div>
+      {licence.beat_preview_path ? (
+        <audio className="mb-4 w-full print:hidden" controls preload="none" src={previewSrc(licence.beat_preview_path)}>
+          <a href={previewSrc(licence.beat_preview_path)}>Play the beat</a>
+        </audio>
+      ) : null}
+      <LicenceDocument view={licence} />
+      {licence.status === 'issued' ? (
+        <form onSubmit={sign} className="mt-6 grid gap-3 rounded-xl bg-sunken p-4 print:hidden">
+          <p className="font-medium">Sign the licence</p>
+          <label className="flex items-start gap-2 text-[0.9375rem]">
+            <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            I’ve read this licence and agree to it, as {licence.licensee_name}.
+          </label>
+          <Field label="Your full name" hint="Typing your name here is your signature.">
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />
+          </Field>
+          <ErrorNote message={action.error} />
+          <div>
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Sign licence
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      <div className="mt-3">
+        <PrintLicenceButton id={licence.id} />
+      </div>
+    </div>
   )
 }

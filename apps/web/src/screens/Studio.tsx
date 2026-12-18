@@ -23,7 +23,9 @@ import { useStudioData } from '../lib/studioData'
 import { db, ok, value } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 import { useWorkspace } from '../workspace'
-import { JobPage } from './Job'
+import { BeatsPage } from './Beats'
+import { JobPage, previewUrl } from './Job'
+import { makeTagFile, MAX_TAG_SECONDS } from '../lib/preview'
 
 export function StudioScreen({ params }: { params: string[] }) {
   const { me } = useWorkspace()
@@ -40,6 +42,7 @@ export function StudioScreen({ params }: { params: string[] }) {
   }
   const page = params[0]
   if (page === 'rates') return <RatesPage data={studio.data} reload={studio.reload} />
+  if (page === 'beats') return <BeatsPage data={studio.data} reload={studio.reload} />
   if (page === 'new') return <NewJob data={studio.data} reload={studio.reload} />
   if (page) return <JobPage jobId={page} studio={studio} />
   return <JobBoard data={studio.data} />
@@ -84,6 +87,9 @@ function JobBoard({ data }: { data: StudioData }) {
         <div className="flex flex-wrap gap-2">
           <a className="btn btn-primary" href="#/studio/new">
             Log an inquiry
+          </a>
+          <a className="btn btn-quiet" href="#/studio/beats">
+            Beats
           </a>
           <a className="btn btn-quiet" href="#/studio/rates">
             Rate card and terms
@@ -495,6 +501,7 @@ function RatesPage({ data, reload }: { data: StudioData; reload: () => void }) {
       ))}
 
       <StudioSettingsForm settings={data.settings} onSaved={reload} readOnly={!runs} />
+      <ProducerTag settings={data.settings} onSaved={reload} readOnly={!runs} />
     </div>
   )
 }
@@ -627,6 +634,84 @@ function RateForm({
         ) : null}
       </div>
     </form>
+  )
+}
+
+/** Your own voice tag, laid over previews in place of the bell. */
+function ProducerTag({ settings, onSaved, readOnly }: { settings: StudioSettings | null; onSaved: () => void; readOnly: boolean }) {
+  const { org } = useWorkspace()
+  const action = useAction()
+  const [file, setFile] = useState<File | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!file) return action.setError('Pick the audio file of your tag.')
+    let uploaded: string | null = null
+    const saved = await action.run(async () => {
+      const client = db()
+      setStatus('Trimming and encoding…')
+      const tag = await makeTagFile(file)
+      let key = settings?.tag_key
+      if (!key) {
+        key = value<{ tag_key: string }>(await client.from('studio_settings').insert({ org_id: org.id }).select('tag_key').single()).tag_key
+      }
+      setStatus('Uploading…')
+      const path = `${key}/${crypto.randomUUID()}.mp3`
+      const upload = await client.storage.from('previews').upload(path, tag.blob, { contentType: 'audio/mpeg', cacheControl: '31536000', upsert: false })
+      if (upload.error) throw upload.error
+      uploaded = path
+      ok(await client.from('studio_settings').update({ tag_path: path }).eq('org_id', org.id))
+      if (settings?.tag_path) await client.storage.from('previews').remove([settings.tag_path])
+    })
+    setStatus(null)
+    if (!saved && uploaded) await db().storage.from('previews').remove([uploaded])
+    if (saved) {
+      setFile(null)
+      onSaved()
+    }
+  }
+
+  async function remove() {
+    const removed = await action.run(async () => {
+      ok(await db().from('studio_settings').update({ tag_path: null }).eq('org_id', org.id))
+      if (settings?.tag_path) await db().storage.from('previews').remove([settings.tag_path])
+    })
+    if (removed) onSaved()
+  }
+
+  return (
+    <section className="mt-12">
+      <SectionTitle title="Your producer tag" />
+      <p className="mt-1 max-w-[62ch] text-muted">
+        Previews of your beats and deliveries carry a soft bell every 25 seconds. Upload your own voice tag and it goes
+        there instead. Keep it short: anything past {MAX_TAG_SECONDS} seconds is cut, and silence at the ends is trimmed.
+      </p>
+      {settings?.tag_path ? (
+        <audio className="mt-3 w-full" controls preload="none" src={previewUrl(settings.tag_path)}>
+          <a href={previewUrl(settings.tag_path)}>Play your tag</a>
+        </audio>
+      ) : null}
+      {readOnly ? null : (
+        <form onSubmit={save} className="mt-3 grid gap-3">
+          <Field label={settings?.tag_path ? 'Replace your tag' : 'Your tag'} hint="WAV, MP3 or M4A, a few seconds long.">
+            <input className="input" type="file" accept="audio/*,.wav,.mp3,.m4a" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          {status ? <p className="text-sm text-muted" role="status">{status}</p> : null}
+          <ErrorNote message={action.error} />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Save tag
+            </Button>
+            {settings?.tag_path ? (
+              <Button variant="ghost" busy={action.busy} onClick={() => void remove()}>
+                Go back to the bell
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      )}
+    </section>
   )
 }
 

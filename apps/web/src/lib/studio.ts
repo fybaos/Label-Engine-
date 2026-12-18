@@ -1,5 +1,6 @@
 // The studio desk: row shapes (matching supabase/migrations/20261203000002_studio.sql),
 // labels, money maths that mirrors the job_money view, and what each job needs next.
+import type { Beat, Licence } from './beats'
 import { formatMoney } from './money'
 import { addDays, dayKey, daysBetween, formatClock } from './time'
 
@@ -33,6 +34,8 @@ export interface StudioSettings {
   terms: string | null
   invoice_prefix: string
   invoice_start: number
+  tag_key: string
+  tag_path: string | null
 }
 
 export interface Rate {
@@ -158,11 +161,13 @@ export interface StudioData {
   sessions: JobSession[]
   versions: JobVersion[]
   payments: JobPayment[]
+  beats: Beat[]
+  licences: Licence[]
 }
 
 export const STUDIO_COLUMNS = {
   settings:
-    'org_id, business_name, default_currency, deposit_percent, revisions_included, quote_valid_days, payment_instructions, terms, invoice_prefix, invoice_start',
+    'org_id, business_name, default_currency, deposit_percent, revisions_included, quote_valid_days, payment_instructions, terms, invoice_prefix, invoice_start, tag_key, tag_path',
   rates: 'id, org_id, service, name, unit, currency, price_cents, floor_cents, active, position, notes',
   clients: 'id, org_id, name, email, phone, instagram, country, notes, created_at',
   jobs:
