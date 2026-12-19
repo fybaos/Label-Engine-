@@ -127,6 +127,16 @@ No database change; both run in the browser from data you already have.
 
 **App:** Network (Contacts, QR sign-up with a printable QR, DJ packs with copy, WhatsApp and email buttons per recipient). Nothing is sent for you; the buttons open your own WhatsApp or mail with the link filled in.
 
+## Phase 10: protection and crisis (built 19 Dec 2026, draft PR)
+
+**Database** (`supabase/migrations/20261219000003_protect.sql`)
+- **Takedown cases:** what, where (YouTube, Instagram, TikTok …), the address, and a status from open to notice sent, removed, refused or closed (dated automatically).
+- **Evidence log:** notes, links and files (screenshots, downloads) in a private `evidence` bucket. Every item is timed by the database and sealed with a hash of the one before. Nobody can edit or remove an item, not even the database owner without switching the lock off, and `verify_case_evidence()` shows where a forced change broke the chain.
+- **Crisis switch** (`set_crisis`, label admins only, needs a reason): while it's on, DJ pack links and downloads stop. Phase 4's posting queue checks it too. Everyone on the label sees a red strip across the app.
+- **25 more checks** in `supabase/tests/97_protect.test.sql` (598 database checks in total).
+
+**App:** Protect (the switch, takedown cases, a case page with the sealed log, "Check the log", and a ready-to-paste notice for the platform's copyright form). Trace a leaked copy is linked from here and from DJ packs.
+
 ## Next
 
 These are from the build plan, in its order.
