@@ -67,8 +67,8 @@ export function useAction() {
   return { busy, error, setError, run }
 }
 
-export type Route = 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'artists' | 'team' | 'settings' | 'more'
-const ROUTES: readonly Route[] = ['today', 'studio', 'catalog', 'shows', 'money', 'artists', 'team', 'settings', 'more']
+export type Route = 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'network' | 'artists' | 'team' | 'settings' | 'more'
+const ROUTES: readonly Route[] = ['today', 'studio', 'catalog', 'shows', 'money', 'network', 'artists', 'team', 'settings', 'more']
 
 function readRoute(): { route: Route; params: string[] } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)

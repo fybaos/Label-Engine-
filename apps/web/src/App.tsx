@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ChevronRight, Disc3, Headphones, ListChecks, Menu, MicVocal, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -19,6 +19,9 @@ const MoneyScreen = lazy(() => import('./screens/Money').then((m) => ({ default:
 const ShowsScreen = lazy(() => import('./screens/Shows').then((m) => ({ default: m.ShowsScreen })))
 const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ default: m.StudioScreen })))
 const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
+const PackDownloadPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.PackDownloadPage })))
+const EventSignUpPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.EventSignUpPage })))
+const NetworkScreen = lazy(() => import('./screens/Network').then((m) => ({ default: m.NetworkScreen })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
 
 const ORG_KEY = 'fyba-os.current-label'
@@ -41,11 +44,14 @@ function storeOrg(orgId: string) {
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\b'
 
-/** Links that open without signing in: a client's job (#/c/<token>) or a writer's split sheet (#/s/<token>). */
-function readPublicLink(): { kind: 'client' | 'sign'; token: string } | null {
-  const match = new RegExp(`^#/(c|s)/${UUID}`, 'i').exec(window.location.hash)
+type PublicKind = 'client' | 'sign' | 'pack' | 'event'
+const PUBLIC_KINDS: Record<string, PublicKind> = { c: 'client', s: 'sign', p: 'pack', e: 'event' }
+
+/** Links that open without signing in: a client's job (#/c/), a split sheet (#/s/), a DJ pack (#/p/), an event sign-up (#/e/). */
+function readPublicLink(): { kind: PublicKind; token: string } | null {
+  const match = new RegExp(`^#/(c|s|p|e)/${UUID}`, 'i').exec(window.location.hash)
   if (!match?.[1] || !match[2]) return null
-  return { kind: match[1].toLowerCase() === 'c' ? 'client' : 'sign', token: match[2] }
+  return { kind: PUBLIC_KINDS[match[1].toLowerCase()]!, token: match[2] }
 }
 
 export default function App() {
@@ -61,6 +67,10 @@ export default function App() {
       <Suspense fallback={<Splash />}>
         {link.kind === 'client' ? (
           <ClientLinkPage key={link.token} token={link.token} />
+        ) : link.kind === 'pack' ? (
+          <PackDownloadPage key={link.token} token={link.token} />
+        ) : link.kind === 'event' ? (
+          <EventSignUpPage key={link.token} token={link.token} />
         ) : (
           <SplitSignPage key={link.token} token={link.token} />
         )}
@@ -184,6 +194,7 @@ const TODAY: NavItem = { route: 'today', label: 'Today', icon: ListChecks }
 const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
 const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
 const SHOWS: NavItem = { route: 'shows', label: 'Shows', icon: Ticket }
+const NETWORK: NavItem = { route: 'network', label: 'Network', icon: Radio }
 const MORE: NavItem = { route: 'more', label: 'More', icon: Menu }
 const MONEY: NavItem = { route: 'money', label: 'Money', icon: Wallet }
 const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
@@ -193,9 +204,10 @@ const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings
 /** The sidebar lists everything; the phone tab bar keeps four and puts the rest under More. */
 function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
   const books = canSeeMoney(role) ? [SHOWS, MONEY] : []
+  const network = role === 'label_admin' || role === 'artist_manager' || role === 'compliance_legal' ? [NETWORK] : []
   const side = canSeeStudio(role)
-    ? [TODAY, STUDIO, CATALOG, ...books, ARTISTS, TEAM, SETTINGS]
-    : [TODAY, CATALOG, ...books, ARTISTS, TEAM, SETTINGS]
+    ? [TODAY, STUDIO, CATALOG, ...books, ...network, ARTISTS, TEAM, SETTINGS]
+    : [TODAY, CATALOG, ...books, ...network, ARTISTS, TEAM, SETTINGS]
   const tabs = canSeeStudio(role) ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE] : [TODAY, CATALOG, ...(books.length ? [SHOWS] : []), ARTISTS, MORE]
   return { side, tabs }
 }
@@ -261,6 +273,8 @@ function Shell() {
       <ShowsScreen params={params} />
     ) : route === 'money' ? (
       <MoneyScreen params={params} />
+    ) : route === 'network' ? (
+      <NetworkScreen params={params} />
     ) : route === 'more' ? (
       <MoreScreen items={nav.side.filter((n) => !nav.tabs.some((t) => t.route === n.route))} />
     ) : route === 'artists' ? (

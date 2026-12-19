@@ -500,13 +500,13 @@ select tests.eq((
   select string_agg(p.proname, ',' order by p.proname)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')
-), 'client_accept_quote,client_approve_version,client_job,client_licences,client_payment_options,client_report_payment,client_send_feedback,client_sign_licence,decline_split_sheet,join_list,record_link_event,sign_split_sheet,signer_sheet,smart_link',
-  'anon can run only the client-link and smart-link functions');
+), 'client_accept_quote,client_approve_version,client_job,client_licences,client_payment_options,client_report_payment,client_send_feedback,client_sign_licence,decline_split_sheet,event_card,event_sign_up,join_list,pack_download,pack_open,record_link_event,sign_split_sheet,signer_sheet,smart_link',
+  'anon can run only the client-link, smart-link, sign-up and pack functions');
 select tests.eq((
   select string_agg(p.proname, ',' order by p.proname)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')
-), 'artist_org,can_access_artist,can_access_work,can_manage_artist,can_manage_work,can_run_studio,can_see_studio,can_write_artwork,can_write_preview,has_role,is_member,is_society,recording_artist,release_artist,shares_org_with,user_in_org',
+), 'artist_org,can_access_artist,can_access_work,can_manage_artist,can_manage_work,can_run_network,can_run_studio,can_see_network,can_see_studio,can_write_artwork,can_write_pack,can_write_preview,has_role,is_member,is_society,recording_artist,release_artist,shares_org_with,user_in_org',
   'signed-in people can run only the access-check helpers in private');
 select tests.eq((
   select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

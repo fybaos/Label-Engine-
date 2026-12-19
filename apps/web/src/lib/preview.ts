@@ -73,7 +73,7 @@ export async function makeTagFile(file: File): Promise<Preview> {
 
 export { MAX_TAG_SECONDS }
 
-function encodeInWorker(channels: Float32Array[], sampleRate: number, onProgress: (fraction: number) => void): Promise<Uint8Array[]> {
+function encodeInWorker(channels: Float32Array[], sampleRate: number, onProgress: (fraction: number) => void, kbps = 128): Promise<Uint8Array[]> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./previewWorker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<{ type: string; value?: number; chunks?: Uint8Array[]; message?: string }>) => {
@@ -92,10 +92,24 @@ function encodeInWorker(channels: Float32Array[], sampleRate: number, onProgress
       reject(new Error('The preview couldn’t be made in this browser. Try Chrome, Edge, Safari or Firefox.'))
     }
     worker.postMessage(
-      { channels, sampleRate, kbps: 128 },
+      { channels, sampleRate, kbps },
       channels.map((c) => c.buffer as ArrayBuffer),
     )
   })
+}
+
+/** Decodes any audio file the browser can read, at 44.1 kHz. */
+export async function decodeAudioFile(file: File): Promise<{ channels: Float32Array[]; sampleRate: number; duration: number }> {
+  const decoded = await decode(await file.arrayBuffer())
+  if (decoded.duration > MAX_SECONDS) throw new Error('Files up to 20 minutes long only.')
+  return { channels: channelsOf(decoded), sampleRate: decoded.sampleRate, duration: decoded.duration }
+}
+
+/** Encodes samples to a full-quality MP3 (320 kbps by default) off the main thread. */
+export async function encodeMp3(channels: Float32Array[], sampleRate: number, kbps = 320, onProgress?: (fraction: number) => void): Promise<Blob> {
+  const copies = channels.map((c) => c.slice())
+  const chunks = await encodeInWorker(copies, sampleRate, onProgress ?? (() => undefined), kbps)
+  return new Blob(chunks as BlobPart[], { type: 'audio/mpeg' })
 }
 
 /** "3:21" */
