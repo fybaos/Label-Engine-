@@ -7,7 +7,8 @@ import { LicenceDocument, PrintLicenceButton } from '../components/LicenceDocume
 import { Button, Dot, ErrorNote, Field } from '../components/ui'
 import type { LicenceView } from '../lib/beats'
 import { useAction, useLoad } from '../lib/hooks'
-import { formatMoney } from '../lib/money'
+import { formatMoney, moneyInput, parseMoney } from '../lib/money'
+import { CLAIM_METHOD_LABELS, paypalMeLink, type ClaimMethod } from '../lib/royalties'
 import { formatSeconds } from '../lib/preview'
 import { formatDay, formatInstantDay, quantityText, type JobStage, type RateUnit, type SessionKind, SESSION_KIND_LABELS } from '../lib/studio'
 import { db, value } from '../lib/supabase'
@@ -113,6 +114,7 @@ export function ClientLinkPage({ token }: { token: string }) {
         </p>
       </header>
       <QuoteCard data={data} token={token} reload={view.reload} />
+      <PayCard token={token} />
       <Sessions data={data} />
       <Listen data={data} token={token} reload={view.reload} />
       <Licences token={token} />
@@ -515,5 +517,134 @@ function LicenceBlock({ licence, token, reload }: { licence: LicenceView; token:
         <PrintLicenceButton id={licence.id} />
       </div>
     </div>
+  )
+}
+
+interface PayOptions {
+  currency: string
+  due_cents: number
+  is_deposit: boolean
+  balance_cents: number
+  reference: string
+  paypal_me: string | null
+  pay_link: string | null
+  pay_link_label: string | null
+  pending: { amount_cents: number; method: ClaimMethod; created_at: string }[]
+}
+
+const CLAIM_METHODS: ClaimMethod[] = ['paypal', 'wipay', 'card', 'bank_transfer', 'lynk', 'other']
+
+/** What's due now and how to pay it. Saying "I've paid" only tells the studio; it counts once they confirm it. */
+function PayCard({ token }: { token: string }) {
+  const options = useLoad<PayOptions | null>(async () => value<PayOptions | null>(await db().rpc('client_payment_options', { p_token: token })), `pay:${token}`)
+  const action = useAction()
+  const [telling, setTelling] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState<ClaimMethod>('paypal')
+  const [reference, setReference] = useState('')
+  const [name, setName] = useState('')
+
+  const data = options.data
+  if (!data || (data.due_cents <= 0 && data.pending.length === 0)) return null
+  const paypal = paypalMeLink(data.paypal_me, data.due_cents, data.currency)
+
+  async function report(event: FormEvent) {
+    event.preventDefault()
+    const cents = parseMoney(amount)
+    if (!cents) return action.setError('Enter the amount you paid.')
+    if (!name.trim()) return action.setError('Type the name the payment was made under.')
+    const done = await action.run(async () => {
+      const result = await db().rpc('client_report_payment', {
+        p_token: token,
+        p_amount_cents: cents,
+        p_method: method,
+        p_reference: reference.trim() || null,
+        p_name: name.trim(),
+      })
+      if (result.error) throw result.error
+    })
+    if (done) {
+      setTelling(false)
+      setSent(true)
+      options.reload()
+    }
+  }
+
+  return (
+    <Card title={data.is_deposit ? 'Pay the deposit' : 'Pay the balance'}>
+      {data.due_cents > 0 ? (
+        <>
+          <p className="text-[1.375rem] font-semibold tabular-nums">{formatMoney(data.due_cents, data.currency)}</p>
+          <p className="text-sm text-muted">Put “{data.reference}” as the reference so the studio can match it.</p>
+          <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+            {paypal ? (
+              <a className="btn btn-primary" href={paypal} target="_blank" rel="noreferrer noopener">
+                Pay with PayPal
+              </a>
+            ) : null}
+            {data.pay_link ? (
+              <a className={`btn ${paypal ? 'btn-quiet' : 'btn-primary'}`} href={data.pay_link} target="_blank" rel="noreferrer noopener">
+                {data.pay_link_label?.trim() || 'Pay online'}
+              </a>
+            ) : null}
+            {!telling ? (
+              <Button variant="ghost" onClick={() => (setTelling(true), setSent(false), setAmount(moneyInput(data.due_cents)))}>
+                I’ve paid
+              </Button>
+            ) : null}
+          </div>
+          {!paypal && !data.pay_link ? (
+            <p className="mt-2 text-sm text-muted">Pay the way the studio’s instructions above say, then let them know here.</p>
+          ) : null}
+        </>
+      ) : null}
+
+      {telling ? (
+        <form onSubmit={report} className="mt-4 grid gap-3 rounded-xl bg-sunken p-4 print:hidden">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={`Amount you paid (${data.currency})`}>
+              <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </Field>
+            <Field label="How you paid">
+              <select className="input" value={method} onChange={(e) => setMethod(e.target.value as ClaimMethod)}>
+                {CLAIM_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {CLAIM_METHOD_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Name the payment was made under">
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />
+          </Field>
+          <Field label="Transaction or receipt number" hint="Optional, but it helps the studio find it.">
+            <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />
+          </Field>
+          <ErrorNote message={action.error} />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Let the studio know
+            </Button>
+            <Button variant="ghost" onClick={() => setTelling(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {sent ? <p className="mt-3 text-sm text-ok" role="status">Thanks. The studio will confirm it once it arrives.</p> : null}
+      {data.pending.length ? (
+        <ul className="mt-4 grid gap-1 text-sm text-muted">
+          {data.pending.map((p, i) => (
+            <li key={`${p.created_at}-${i}`} className="flex items-center gap-2">
+              <Dot tone="none" />
+              {formatMoney(p.amount_cents, data.currency)} by {CLAIM_METHOD_LABELS[p.method]}, waiting for the studio to confirm
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
   )
 }

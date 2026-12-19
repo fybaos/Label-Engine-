@@ -79,3 +79,8 @@ export function canRunStudio(role: AppRole): boolean {
 export function canSeeStudio(role: AppRole): boolean {
   return role === 'label_admin' || role === 'compliance_legal'
 }
+
+/** Royalty statements and the books: everyone but street team and collaborators. RLS narrows what each sees. */
+export function canSeeMoney(role: AppRole): boolean {
+  return role === 'label_admin' || role === 'compliance_legal' || role === 'artist_manager' || role === 'signed_artist'
+}

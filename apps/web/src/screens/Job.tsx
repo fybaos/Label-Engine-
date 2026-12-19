@@ -58,6 +58,7 @@ import {
   type VersionKind,
 } from '../lib/studio'
 import { canRunStudio } from '../lib/roles'
+import { CLAIM_METHOD_LABELS, type PaymentClaim } from '../lib/royalties'
 import { db, ok, value } from '../lib/supabase'
 import { addDays, dayKey, deviceTimeZone, zonedTimeToUtc, zoneLabel } from '../lib/time'
 import { useWorkspace } from '../workspace'
@@ -1622,6 +1623,10 @@ function MoneySection({ bundle, data, runs, reload }: SectionProps) {
 
       {recording ? <PaymentForm bundle={bundle} onDone={(saved) => (setRecording(false), saved && reload())} /> : null}
 
+      {data.claims.filter((c) => c.job_id === job.id).map((claim) => (
+        <ClaimRow key={claim.id} claim={claim} currency={job.currency} runs={runs} reload={reload} />
+      ))}
+
       {payments.length ? (
         <ul className="rows mt-4">
           {payments.map((payment) => (
@@ -1666,6 +1671,74 @@ function MoneySection({ bundle, data, runs, reload }: SectionProps) {
       ) : null}
       <ErrorNote message={action.error} />
     </Section>
+  )
+}
+
+/** A client said "I've paid" from their link. It counts only once the studio confirms it. */
+function ClaimRow({ claim, currency, runs, reload }: { claim: PaymentClaim; currency: string; runs: boolean; reload: () => void }) {
+  const action = useAction()
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
+  const [amount, setAmount] = useState(moneyInput(claim.amount_cents))
+
+  async function confirm() {
+    const cents = parseMoney(amount)
+    if (!cents) return action.setError('Enter the amount that arrived.')
+    const done = await action.run(async () => {
+      value(await db().rpc('confirm_payment_claim', { p_claim: claim.id, p_amount_cents: cents }))
+    })
+    if (done) reload()
+  }
+  async function reject() {
+    const done = await action.run(async () => {
+      const result = await db().rpc('reject_payment_claim', { p_claim: claim.id, p_reason: reason.trim() || null })
+      if (result.error) throw result.error
+    })
+    if (done) reload()
+  }
+
+  return (
+    <div className="mt-4 grid gap-3 rounded-xl bg-sunken p-4">
+      <p>
+        <span className="font-medium">
+          {claim.payer_name} says they paid {formatMoney(claim.amount_cents, currency)} by {CLAIM_METHOD_LABELS[claim.method]}
+        </span>
+        <span className="block text-sm text-muted">
+          {formatDay(claim.created_at.slice(0, 10), true)}
+          {claim.reference ? `, ref ${claim.reference}` : ''}. Check that it arrived before you confirm it.
+        </span>
+      </p>
+      {runs ? (
+        rejecting ? (
+          <div className="grid gap-2">
+            <Field label="Why not?" hint="Kept with the job. The client isn’t told automatically.">
+              <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            </Field>
+            <div className="flex gap-2">
+              <Button variant="danger" busy={action.busy} onClick={() => void reject()}>
+                It didn’t arrive
+              </Button>
+              <Button variant="ghost" onClick={() => setRejecting(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={`Amount that arrived (${currency})`} className="w-40">
+              <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </Field>
+            <Button variant="primary" busy={action.busy} onClick={() => void confirm()}>
+              Confirm it arrived
+            </Button>
+            <Button variant="ghost" onClick={() => setRejecting(true)}>
+              It didn’t arrive
+            </Button>
+          </div>
+        )
+      ) : null}
+      <ErrorNote message={action.error} />
+    </div>
   )
 }
 

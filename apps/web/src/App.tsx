@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Disc3, Headphones, ListChecks, MicVocal, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Disc3, Headphones, ListChecks, MicVocal, Settings, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
-import { canSeeStudio } from './lib/roles'
+import { canSeeMoney, canSeeStudio } from './lib/roles'
 import { db, rows, supabase } from './lib/supabase'
 import type { Membership, Organization } from './lib/types'
 import { ArtistsScreen } from './screens/Artists'
@@ -15,6 +15,7 @@ import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } fro
 
 // Bigger screens load when first opened, so the app (and a client's link) starts fast.
 const CatalogScreen = lazy(() => import('./screens/Catalog').then((m) => ({ default: m.CatalogScreen })))
+const MoneyScreen = lazy(() => import('./screens/Money').then((m) => ({ default: m.MoneyScreen })))
 const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ default: m.StudioScreen })))
 const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
@@ -181,17 +182,18 @@ interface NavItem {
 const TODAY: NavItem = { route: 'today', label: 'Today', icon: ListChecks }
 const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
 const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
+const MONEY: NavItem = { route: 'money', label: 'Money', icon: Wallet }
 const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
 const TEAM: NavItem = { route: 'team', label: 'Team', icon: Users }
 const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings }
 
-/** The sidebar lists everything; the phone tab bar keeps to five. */
+/** The sidebar lists everything; the phone tab bar keeps to five (Money opens from Catalog there). */
 function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
+  const money = canSeeMoney(role) ? [MONEY] : []
   if (canSeeStudio(role)) {
-    return { side: [TODAY, STUDIO, CATALOG, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, STUDIO, CATALOG, ARTISTS, SETTINGS] }
+    return { side: [TODAY, STUDIO, CATALOG, ...money, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, STUDIO, CATALOG, ARTISTS, SETTINGS] }
   }
-  const all = [TODAY, CATALOG, ARTISTS, TEAM, SETTINGS]
-  return { side: all, tabs: all }
+  return { side: [TODAY, CATALOG, ...money, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, CATALOG, ARTISTS, TEAM, SETTINGS] }
 }
 
 function LabelSwitcher({ value }: { value: WorkspaceValue }) {
@@ -230,6 +232,8 @@ function Shell() {
       <StudioScreen params={params} />
     ) : route === 'catalog' ? (
       <CatalogScreen params={params} />
+    ) : route === 'money' ? (
+      <MoneyScreen params={params} />
     ) : route === 'artists' ? (
       <ArtistsScreen />
     ) : route === 'team' ? (
