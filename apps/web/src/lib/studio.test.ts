@@ -118,6 +118,7 @@ function data(parts: Partial<StudioData>): StudioData {
     payments: [],
     beats: [],
     licences: [],
+    claims: [],
     ...parts,
   }
 }

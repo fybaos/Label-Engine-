@@ -73,12 +73,30 @@ To sign in, use the email of the Fyba OS Supabase account (see below for why). F
 - You get a warning when the splits have changed since the sheet went out.
 - **Signing page** at `#/s/<token>`: no sign-in. It shows the sheet and the signatures, with print or save as PDF.
 
+## Phase 6: money (built 19 Dec 2026, draft PR, not live yet)
+
+**Database** (`supabase/migrations/20261218000001_money.sql`, written on 18 Dec, recovered and finished on 19 Dec)
+- **Deals:** each artist's royalty share and how often they get a statement.
+- **Ledger:** every amount in or out (expenses, advances, income, payouts), in any currency, with the exchange rate, its date and its source locked on the entry. Nobody edits or deletes an entry, not even an admin; a mistake is reversed, and both rows stay.
+- **Royalty statements** are worked out by the database from the Symphonic earnings on the Numbers page: earnings at the rate you give, the artist's share, then recoupment of what they owe back. A statement is a draft until an admin approves it, and approving refuses if any figure changed since the draft. Artists see only their own approved statements.
+- **Payouts** are recorded against an approved statement and can't go over what's owed. Fyba OS records money you sent; it never sends it.
+- **Payments from the client link:** the studio sets a PayPal.me name and/or any https pay link (WiPay, a bank page). The client sees what's due now (deposit first, then the balance) and can say "I've paid". That waits on the job until an admin confirms it arrived, and only then counts as a payment.
+- **68 more checks** in `supabase/tests/80_money.test.sql` (506 database checks in total).
+
+**App**
+- **Money** (sidebar, and a button on Catalog for phones): who's owed what, statements, the ledger and deals. A statement page has refresh, approve, delete draft, record a payout, void with a reason, a note, and print or save as PDF.
+- **Studio → Rate card and terms → Paying from the client link:** the PayPal.me name and pay link.
+- **Job page → Money:** client-reported payments to confirm or turn down. The studio board counts them.
+- **Client link:** a Pay card with the amount due, Pay with PayPal, your pay link, and "I've paid".
+- Checks: TypeScript, 144 unit tests and a production build pass.
+
+**To put it live** (waits on your yes): merge the PR, then run Actions → Deploy database. The migration only adds tables and columns; it changes nothing that's there.
+
 ## Next
 
 These are from the build plan, in its order.
 - **Phase 4, auto-posting and messaging:** needs your accounts first. That means a Meta developer app with Professional Instagram accounts, a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler.
 - **Phase 5, the rest:** the contract X-ray (an AI review of incoming contracts, which needs an AI API key and the attorney's clause review) and society export files (BMI, The MLC, SoundExchange).
-- **Phase 6, money:** import a distributor statement, match it by ISRC, recoup expenses, and produce a draft royalty statement you approve.
 - **Phase 7:** bookings and touring.
 - **Phase 8:** industry network and radio.
-- **Not in the plan, but asked about:** card payments on the client link. This needs a provider that pays out to you; Stripe doesn't take Jamaican businesses, so PayPal or WiPay.
+- **Card payments that confirm themselves:** the client link now takes PayPal.me and any pay link, confirmed by hand. Automatic confirmation needs a PayPal or WiPay business account and its API keys.

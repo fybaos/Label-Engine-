@@ -18,6 +18,7 @@ import {
   type StudioService,
   type StudioSettings,
 } from '../lib/studio'
+import { isPayLink } from '../lib/royalties'
 import { canRunStudio, canSeeStudio } from '../lib/roles'
 import { useStudioData } from '../lib/studioData'
 import { db, ok, value } from '../lib/supabase'
@@ -73,13 +74,16 @@ function JobBoard({ data }: { data: StudioData }) {
       .map((b) => ({ currency: b.job.currency, cents: b.money.balance })),
   )
   const owedText = [...owed.values()].some((c) => c > 0) ? ` ${formatTotals(owed)} still to collect.` : ''
+  const claimText = data.claims.length
+    ? ` ${data.claims.length} payment${data.claims.length === 1 ? '' : 's'} from clients to confirm.`
+    : ''
   const runs = canRunStudio(me.role)
 
   return (
     <div>
       <PageHeader title="Studio">
         {bundles.length
-          ? `${open.length} open job${open.length === 1 ? '' : 's'}.${owedText}`
+          ? `${open.length} open job${open.length === 1 ? '' : 's'}.${owedText}${claimText}`
           : 'Inquiries, quotes, sessions, deliveries and money for your own work as a producer, writer and engineer.'}
       </PageHeader>
 
@@ -502,6 +506,7 @@ function RatesPage({ data, reload }: { data: StudioData; reload: () => void }) {
 
       <StudioSettingsForm settings={data.settings} onSaved={reload} readOnly={!runs} />
       <ProducerTag settings={data.settings} onSaved={reload} readOnly={!runs} />
+      <OnlinePayments settings={data.settings} onSaved={reload} readOnly={!runs} />
     </div>
   )
 }
@@ -810,6 +815,69 @@ function StudioSettingsForm({ settings, onSaved, readOnly }: { settings: StudioS
         </fieldset>
         <ErrorNote message={action.error} />
         {done ? <Note>Saved. New quotes and invoices use these.</Note> : null}
+        {readOnly ? null : (
+          <div>
+            <Button type="submit" variant="primary" busy={action.busy}>
+              Save
+            </Button>
+          </div>
+        )}
+      </form>
+    </section>
+  )
+}
+
+/** How clients can pay from their link: a PayPal.me name and/or any https pay link (WiPay, a bank's page …). */
+function OnlinePayments({ settings, onSaved, readOnly }: { settings: StudioSettings | null; onSaved: () => void; readOnly: boolean }) {
+  const { org } = useWorkspace()
+  const action = useAction()
+  const [done, setDone] = useState(false)
+  const [paypal, setPaypal] = useState(settings?.paypal_me ?? '')
+  const [link, setLink] = useState(settings?.pay_link ?? '')
+  const [label, setLabel] = useState(settings?.pay_link_label ?? '')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setDone(false)
+    const handle = paypal.trim().replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, '').replace(/\/.*$/, '')
+    if (handle && !/^[A-Za-z0-9]{1,20}$/.test(handle)) return action.setError('A PayPal.me name is letters and numbers only, up to 20.')
+    if (link.trim() && !isPayLink(link)) return action.setError('The pay link has to start with https:// and have no spaces.')
+    const fields = { paypal_me: handle || null, pay_link: link.trim() || null, pay_link_label: label.trim() || null }
+    const saved = await action.run(async () => {
+      if (settings) ok(await db().from('studio_settings').update(fields).eq('org_id', org.id))
+      else ok(await db().from('studio_settings').insert({ ...fields, org_id: org.id }))
+    })
+    if (saved) {
+      setPaypal(handle)
+      setDone(true)
+      onSaved()
+    }
+  }
+
+  return (
+    <section className="mt-12">
+      <SectionTitle title="Paying from the client link" />
+      <p className="mt-1 max-w-[62ch] text-sm text-muted">
+        Clients see a Pay button for what’s due now, the deposit first and then the balance. When they say they’ve paid, it waits on the
+        job for you to confirm. It only counts once you do. Stripe doesn’t take Jamaican businesses, so this works with PayPal, WiPay or
+        any other pay page you already have.
+      </p>
+      <form onSubmit={submit} className="mt-3 grid gap-5">
+        <fieldset disabled={readOnly} className="grid gap-5">
+          <Field label="PayPal.me name" hint="The part after paypal.me/. The link fills in the amount and currency.">
+            <input className="input" value={paypal} onChange={(e) => setPaypal(e.target.value)} maxLength={60} placeholder="fybastudio" />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+            <Field label="Other pay link" hint="Your WiPay or bank payment page. It must start with https://.">
+              <input className="input" value={link} onChange={(e) => setLink(e.target.value)} maxLength={500} inputMode="url" />
+            </Field>
+            <Field label="Button name">
+              <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="Pay by card" />
+            </Field>
+          </div>
+        </fieldset>
+        <ErrorNote message={action.error} />
+        {done ? <Note>Saved. Client links show these now.</Note> : null}
         {readOnly ? null : (
           <div>
             <Button type="submit" variant="primary" busy={action.busy}>
