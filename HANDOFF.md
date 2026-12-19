@@ -112,10 +112,24 @@ No database change; both run in the browser from data you already have.
 - **Catalog → Society files:** CSVs for **The MLC** (one row per writer), **BMI, JACAP and other PROs** (one row per writer) and **SoundExchange** (one row per recording). Each file is checked first: shares must total 100%, PRO writers need an IPI, the MLC needs an ISRC, SoundExchange skips recordings with no ISRC. Download stays off until every "fix" item is done. Check the column order against each society's current template before uploading.
 - **Catalog → Contract check:** paste a contract and get the key terms (term, percentages, law, amounts), the clauses that most often hurt artists (forever, 360, cross-collateralised, ownership transferred, options, name and likeness …) each with a plain meaning and the sentence it came from, and what the contract doesn't mention (accounting, audit, termination, law). Nothing is saved or sent. The AI review and the attorney's clause library slot in behind the same report once there's an AI key and the attorney has reviewed the clauses.
 
+## Phase 8: industry network and radio (built 19 Dec 2026, draft PR)
+
+**Database** (`supabase/migrations/20261219000002_network.sql`)
+- **Contacts:** DJs, radio, press, promoters, curators, labels, with outlet, city, email, WhatsApp and Instagram. One per email.
+- **QR sign-up:** an event gets a QR code. Scanning opens a short form (`#/e/<token>`); it needs the person's consent, and the words they agreed to are kept. Closing the event turns the QR off.
+- **DJ packs:** a pack has tracks; each recipient gets their own copy and their own link (`#/p/<token>`). Opens and every download are counted; a link can be turned off.
+- Label admins and artist managers run it; compliance reads it; artists and street team don't see it.
+- **29 more checks** in `supabase/tests/95_network.test.sql` (573 database checks in total).
+
+**Per-recipient watermark** (`apps/web/src/lib/tracemark.ts`)
+- Each copy carries a quiet noise pattern from that recipient's code, shaped to sit about 34 dB under the music. Copies are made in the browser and uploaded as 320 kbps MP3s; the full-quality original never leaves your computer.
+- **Network → DJ packs → Trace a leaked copy:** give it your original and the leaked file; it lines them up, takes the original away and finds whose pattern is left. Tested on shifted, quieter, noisy copies. Real-world robustness to heavy re-encoding (low-bitrate rips, TikTok audio) still needs testing with real files.
+
+**App:** Network (Contacts, QR sign-up with a printable QR, DJ packs with copy, WhatsApp and email buttons per recipient). Nothing is sent for you; the buttons open your own WhatsApp or mail with the link filled in.
+
 ## Next
 
 These are from the build plan, in its order.
 - **Phase 4, auto-posting and messaging:** needs your accounts first. That means a Meta developer app with Professional Instagram accounts, a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler.
 - **Contract check, AI version:** needs an AI API key and the attorney's clause-library review.
-- **Phase 8:** industry network and radio.
 - **Card payments that confirm themselves:** the client link now takes PayPal.me and any pay link, confirmed by hand. Automatic confirmation needs a PayPal or WiPay business account and its API keys.
