@@ -106,10 +106,16 @@ To sign in, use the email of the Fyba OS Supabase account (see below for why). F
 - **Shows:** coming up and past, each with its stage and the most urgent warning. A show page has the stage bar with the next step, money and payments, the touring party with passport warnings (expired, or under six months left abroad), per diems, the advancing sheet (printable), costs and details.
 - **Phone:** the tab bar keeps four tabs and a **More** tab for everything else.
 
+## Phase 5, the rest: society files and the contract check (built 19 Dec 2026, draft PR)
+
+No database change; both run in the browser from data you already have.
+- **Catalog → Society files:** CSVs for **The MLC** (one row per writer), **BMI, JACAP and other PROs** (one row per writer) and **SoundExchange** (one row per recording). Each file is checked first: shares must total 100%, PRO writers need an IPI, the MLC needs an ISRC, SoundExchange skips recordings with no ISRC. Download stays off until every "fix" item is done. Check the column order against each society's current template before uploading.
+- **Catalog → Contract check:** paste a contract and get the key terms (term, percentages, law, amounts), the clauses that most often hurt artists (forever, 360, cross-collateralised, ownership transferred, options, name and likeness …) each with a plain meaning and the sentence it came from, and what the contract doesn't mention (accounting, audit, termination, law). Nothing is saved or sent. The AI review and the attorney's clause library slot in behind the same report once there's an AI key and the attorney has reviewed the clauses.
+
 ## Next
 
 These are from the build plan, in its order.
 - **Phase 4, auto-posting and messaging:** needs your accounts first. That means a Meta developer app with Professional Instagram accounts, a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler.
-- **Phase 5, the rest:** the contract X-ray (an AI review of incoming contracts, which needs an AI API key and the attorney's clause review) and society export files (BMI, The MLC, SoundExchange).
+- **Contract check, AI version:** needs an AI API key and the attorney's clause-library review.
 - **Phase 8:** industry network and radio.
 - **Card payments that confirm themselves:** the client link now takes PayPal.me and any pay link, confirmed by hand. Automatic confirmation needs a PayPal or WiPay business account and its API keys.
