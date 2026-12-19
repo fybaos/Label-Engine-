@@ -33,6 +33,7 @@ import { LaunchPage } from './Launch'
 // The clip maker is big and rarely opened, so it loads on its own.
 const ClipMaker = lazy(() => import('./Clip').then((m) => ({ default: m.ClipMaker })))
 import { NumbersPage } from './Numbers'
+import { ContractXrayPage, SocietyExportsPage } from './Rights'
 import { artworkPublicUrl } from '../lib/artwork'
 import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
 
@@ -155,6 +156,8 @@ export function CatalogScreen({ params }: { params: string[] }) {
     return catalog.error ? <ErrorNote message={catalog.error} /> : <Loading label="Loading your catalog" />
   }
   if (params[0] === 'numbers') return <NumbersPage data={catalog.data} />
+  if (params[0] === 'societies') return <SocietyExportsPage data={catalog.data} />
+  if (params[0] === 'contracts') return <ContractXrayPage />
   if (params[0] && params[1] === 'clip') {
     const release = catalog.data.releases.find((r) => r.id === params[0])
     if (release) return <ClipMaker release={release} />
@@ -197,6 +200,12 @@ function ReleaseList({ data, reload }: { data: CatalogData; reload: () => void }
           ) : null}
           <a className="btn btn-quiet" href="#/catalog/numbers">
             Numbers
+          </a>
+          <a className="btn btn-quiet" href="#/catalog/societies">
+            Society files
+          </a>
+          <a className="btn btn-quiet" href="#/catalog/contracts">
+            Contract check
           </a>
         </div>
       ) : !adding && !importing ? (
