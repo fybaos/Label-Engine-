@@ -69,7 +69,7 @@ export function MoneyScreen({ params }: { params: string[] }) {
   const { me } = useWorkspace()
   const money = useMoneyData()
   if (!canSeeMoney(me.role)) {
-    return <Empty title="Money is for the label’s admins, managers and artists">Ask a label admin if you need a figure from it.</Empty>
+    return <Empty title="Money is for admins, managers and artists" />
   }
   if (!money.data) return money.error ? <ErrorNote message={money.error} /> : <Loading label="Opening the books" />
   if (params[0] === 'statement' && params[1]) {
@@ -117,16 +117,12 @@ function Overview({ data, reload }: { data: MoneyData; reload: () => void }) {
 
   return (
     <div>
-      <PageHeader title="Money">
-        {artistOnly
-          ? 'Your royalty statements once the label approves them.'
-          : `Artist deals, every amount in and out, and royalty statements built from your Symphonic numbers. Amounts are in ${base} unless shown otherwise.`}
-      </PageHeader>
+      <PageHeader title="Money" />
 
       {!artistOnly ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Figure label="Owed to artists on approved statements" value={formatMoney(owedTotal, base)} />
-          <Figure label="Net from the ledger" value={`${net < 0 ? '-' : ''}${formatMoney(Math.abs(net), base)}`} detail="Income less expenses, advances and payouts." />
+          <Figure label="Owed to artists" value={formatMoney(owedTotal, base)} />
+          <Figure label="Ledger net" value={`${net < 0 ? '-' : ''}${formatMoney(Math.abs(net), base)}`} />
         </div>
       ) : null}
 
@@ -185,11 +181,7 @@ function StatementsSection({ data, reload, admin }: { data: MoneyData; reload: (
       {making ? <NewStatement data={data} onDone={(made) => (setMaking(false), made && reload())} /> : null}
       {data.statements.length === 0 ? (
         <p className="text-muted">
-          {admin
-            ? data.deals.length
-              ? 'No statements yet. A statement takes the earnings from your Symphonic reports for a period, applies the artist’s share and recoups what they owe back.'
-              : 'Set an artist’s royalty share under Deals first. Statements are worked out from it.'
-            : 'No statements yet.'}
+          {admin && !data.deals.length ? 'Set a deal below first.' : 'None yet.'}
         </p>
       ) : (
         <ul className="rows">
@@ -296,21 +288,18 @@ function NewStatement({ data, onDone }: { data: MoneyData; onDone: (made: boolea
       </div>
       {needsRate ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={`1 USD in ${org.base_currency}`} hint="Locked on the statement once you approve it.">
+          <Field label={`1 USD in ${org.base_currency}`}>
             <input className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 157.80" />
           </Field>
-          <Field label="Where the rate came from" hint="For example: Bank of Jamaica, 31 Mar 2026.">
+          <Field label="Rate source" hint="e.g. Bank of Jamaica, 31 Mar 2026">
             <input className="input" value={source} onChange={(e) => setSource(e.target.value)} maxLength={120} />
           </Field>
         </div>
       ) : null}
-      <p className="text-sm text-muted">
-        It starts as a draft. Nothing reaches the artist until you check it and approve it.
-      </p>
       <ErrorNote message={action.error} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" busy={action.busy}>
-          Make the draft
+          Make draft
         </Button>
         <Button variant="ghost" onClick={() => onDone(false)}>
           Cancel
@@ -328,7 +317,7 @@ function StatementPage({ statementId, data, reload, loading }: { statementId: st
     return (
       <div>
         <BackLink href="#/money">Money</BackLink>
-        <Empty title="This statement isn’t here">It may have been deleted, or it isn’t yours to see.</Empty>
+        <Empty title="This statement isn’t here" />
       </div>
     )
   }
@@ -348,7 +337,7 @@ function StatementPage({ statementId, data, reload, loading }: { statementId: st
       <PageHeader title={`${statementLabel(statement)}: ${periodLabel(statement.period_start, statement.period_end)}`}>
         {artist?.name ?? 'Artist'}.{' '}
         {statement.status === 'draft'
-          ? 'Draft. The artist can’t see it until it’s approved.'
+          ? 'Draft.'
           : statement.status === 'void'
             ? `Voided: ${statement.void_reason ?? 'no reason given'}.`
             : `Approved ${statement.approved_at ? formatDay(statement.approved_at.slice(0, 10), true) : ''}.`}
@@ -362,12 +351,12 @@ function StatementPage({ statementId, data, reload, loading }: { statementId: st
 
       <section className="mt-8">
         <dl className="grid max-w-md gap-1.5 text-[0.9375rem]">
-          <Amount label="Earnings from your distributor" value={formatMoney(statement.earnings_minor, c)} hint={usdNote} />
+          <Amount label="Earnings" value={formatMoney(statement.earnings_minor, c)} hint={usdNote} />
           <Amount label={`Artist share (${statement.royalty_percent}%)`} value={formatMoney(statement.artist_share_minor, c)} />
-          <Amount label="Owed back at the start" value={formatMoney(statement.opening_unrecouped_minor, c)} />
+          <Amount label="Unrecouped at start" value={formatMoney(statement.opening_unrecouped_minor, c)} />
           <Amount label="Recouped this period" value={`-${formatMoney(statement.recouped_minor, c)}`} />
-          <Amount label="Still owed back" value={formatMoney(statement.closing_unrecouped_minor, c)} />
-          <Amount label="Payable to the artist" value={formatMoney(statement.payable_minor, c)} strong />
+          <Amount label="Unrecouped after" value={formatMoney(statement.closing_unrecouped_minor, c)} />
+          <Amount label="Payable" value={formatMoney(statement.payable_minor, c)} strong />
           {statement.status === 'approved' ? <Amount label="Still to pay" value={formatMoney(owed, c)} /> : null}
         </dl>
       </section>
@@ -384,7 +373,7 @@ function StatementPage({ statementId, data, reload, loading }: { statementId: st
             ))}
           </ul>
         ) : (
-          <p className="text-muted">No earnings for this artist in this period. Load the Symphonic reports on the Numbers page first.</p>
+          <p className="text-muted">No earnings in this period.</p>
         )}
       </Section>
 
@@ -402,7 +391,7 @@ function StatementPage({ statementId, data, reload, loading }: { statementId: st
             ))}
           </ul>
         ) : (
-          <p className="text-muted">None in this period.</p>
+          <p className="text-muted">None.</p>
         )}
       </Section>
 
@@ -470,7 +459,7 @@ function StatementActions({ statement, owed, reload }: { statement: RoyaltyState
   }
 
   return (
-    <Section title="What you can do" aside={null}>
+    <Section title="Actions">
       <div className="flex flex-wrap gap-2 print:hidden">
         {statement.status === 'draft' ? (
           <>
@@ -510,9 +499,6 @@ function StatementActions({ statement, owed, reload }: { statement: RoyaltyState
 
       {paying ? (
         <form onSubmit={pay} className="mt-4 grid gap-4 rounded-xl bg-sunken p-4 print:hidden">
-          <p className="text-sm text-muted">
-            Record money you’ve already sent the artist. Fyba OS doesn’t send it for you.
-          </p>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={`Amount (${statement.currency})`}>
               <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -537,7 +523,7 @@ function StatementActions({ statement, owed, reload }: { statement: RoyaltyState
 
       {voiding ? (
         <div className="mt-4 grid gap-3 rounded-xl bg-sunken p-4 print:hidden">
-          <Field label="Why is it being voided?" hint="Kept on the statement. Its recoupment stops counting, and you can make a new one for the period.">
+          <Field label="Reason">
             <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </Field>
           <div className="flex gap-2">
@@ -624,7 +610,7 @@ function LedgerSection({ data, reload, admin }: { data: MoneyData; reload: () =>
       {adding ? <LedgerForm onDone={(saved) => (setAdding(false), saved && reload())} /> : null}
       {data.ledger.length === 0 ? (
         <p className="text-muted">
-          Nothing yet. Add what you spend on each artist (recording, video, ads, advances) and tick “recoup” for what comes back out of their royalties.
+          Nothing yet.
         </p>
       ) : (
         <>
@@ -712,7 +698,7 @@ function LedgerRow({
       </div>
       {reversing ? (
         <div className="mt-2 grid gap-2 rounded-xl bg-sunken p-3">
-          <Field label="Why?" hint="Entries are never edited or deleted. A reversal cancels this one and both stay in the books.">
+          <Field label="Why?">
             <input className="input" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
           </Field>
           <div className="flex gap-2">
@@ -846,7 +832,7 @@ function LedgerForm({ onDone }: { onDone: (saved: boolean) => void }) {
           <Field label="Rate on">
             <input className="input" type="date" value={rateOn} onChange={(e) => setRateOn(e.target.value)} />
           </Field>
-          <Field label="Where the rate came from">
+          <Field label="Rate source">
             <input className="input" value={source} onChange={(e) => setSource(e.target.value)} maxLength={120} />
           </Field>
         </div>
@@ -855,15 +841,14 @@ function LedgerForm({ onDone }: { onDone: (saved: boolean) => void }) {
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="check mt-0.5" checked={recoup} onChange={(e) => setRecoup(e.target.checked)} />
           <span>
-            Recoup it from the artist’s royalties
-            <span className="block text-muted">Statements take it back before the artist is paid, as your deal says.</span>
+            Recoup from royalties
           </span>
         </label>
       ) : null}
       <Field label="Reference" hint="Receipt or invoice number, optional.">
         <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />
       </Field>
-      <p className="text-sm text-muted">Entries can’t be edited or deleted once saved. A mistake is fixed by reversing it.</p>
+      <p className="text-xs text-faint">Saved entries can’t be edited. Reverse a mistake instead.</p>
       <ErrorNote message={action.error} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" busy={action.busy}>
@@ -886,7 +871,6 @@ function DealsSection({ data, reload, admin }: { data: MoneyData; reload: () => 
   if (!signed.length) return null
   return (
     <Section title="Deals">
-      <p className="mb-2 text-sm text-muted">Each artist’s share of what the label receives, and how often they get a statement.</p>
       <ul className="rows">
         {signed.map((artist) => (
           <DealRow key={artist.id} artist={artist} deal={data.deals.find((d) => d.artist_id === artist.id)} admin={admin} reload={reload} />
