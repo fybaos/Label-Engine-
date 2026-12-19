@@ -857,18 +857,14 @@ function OnlinePayments({ settings, onSaved, readOnly }: { settings: StudioSetti
   return (
     <section className="mt-12">
       <SectionTitle title="Paying from the client link" />
-      <p className="mt-1 max-w-[62ch] text-sm text-muted">
-        Clients see a Pay button for what’s due now, the deposit first and then the balance. When they say they’ve paid, it waits on the
-        job for you to confirm. It only counts once you do. Stripe doesn’t take Jamaican businesses, so this works with PayPal, WiPay or
-        any other pay page you already have.
-      </p>
+      <p className="mt-1 text-sm text-muted">Clients pay from their link. You confirm what arrives.</p>
       <form onSubmit={submit} className="mt-3 grid gap-5">
         <fieldset disabled={readOnly} className="grid gap-5">
-          <Field label="PayPal.me name" hint="The part after paypal.me/. The link fills in the amount and currency.">
+          <Field label="PayPal.me name" hint="The part after paypal.me/">
             <input className="input" value={paypal} onChange={(e) => setPaypal(e.target.value)} maxLength={60} placeholder="fybastudio" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
-            <Field label="Other pay link" hint="Your WiPay or bank payment page. It must start with https://.">
+            <Field label="Other pay link" hint="WiPay or bank page, https://">
               <input className="input" value={link} onChange={(e) => setLink(e.target.value)} maxLength={500} inputMode="url" />
             </Field>
             <Field label="Button name">
