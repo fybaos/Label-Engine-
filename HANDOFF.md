@@ -137,9 +137,22 @@ No database change; both run in the browser from data you already have.
 
 **App:** Protect (the switch, takedown cases, a case page with the sealed log, "Check the log", and a ready-to-paste notice for the platform's copyright form). Trace a leaked copy is linked from here and from DJ packs.
 
+## Phase 4 and Phase 9: the posting queue and street-team missions (built 19 Dec 2026, draft PR)
+
+**Database** (`supabase/migrations/20261219000004_posting_missions.sql`)
+- **Accounts** to post to (Instagram, Facebook, YouTube, X, TikTok, WhatsApp Channel), per artist or for the label. No tokens are stored in these tables; an account is marked connected only by the official sign-in, which isn't built yet.
+- **Posts:** written as drafts, approved by an admin or the artist's manager (`approve_post`), scheduled, then frozen. `posts_due` is what a publisher may send now; it's empty while posting is paused (`set_posting_paused`) or crisis mode is on, and nothing new can be approved during a crisis.
+- **Missions** for the street team, with proof (a link or a note), points checked by someone else, and a leaderboard. They run in the app now; Discord can mirror them later.
+- **25 more checks** in `supabase/tests/99_posting_missions.test.sql` (623 database checks in total).
+
+**App:** Posts (pause switch, composer with per-platform caption limits, drafts, scheduled, done, accounts) and Missions (post, "I did it", check entries, leaderboard).
+
+**Still needs your accounts before posts actually go out:** a Meta developer app with Professional Instagram accounts (Instagram, Facebook, comment-to-DM), a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler. Then the publishing worker (a Cloudflare cron that reads `posts_due`) and the sign-in flows get built.
+
 ## Next
 
-These are from the build plan, in its order.
-- **Phase 4, auto-posting and messaging:** needs your accounts first. That means a Meta developer app with Professional Instagram accounts, a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler.
+- **Connect the accounts** (see Phase 4) and build the publishing worker and Instagram comment-to-DM.
+- **Discord** for missions, and **stream recordings into clips** (Phase 9). The clip maker already makes clips from songs.
 - **Contract check, AI version:** needs an AI API key and the attorney's clause-library review.
-- **Card payments that confirm themselves:** the client link now takes PayPal.me and any pay link, confirmed by hand. Automatic confirmation needs a PayPal or WiPay business account and its API keys.
+- **Card payments that confirm themselves:** needs a PayPal or WiPay business account and its API keys.
+- **Put it live:** merge PRs 8 to 13 in order, then run Actions → Deploy database once. Each migration only adds; none changes data that's there.

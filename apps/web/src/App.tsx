@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ChevronRight, Disc3, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Flag, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -21,6 +21,8 @@ const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ defaul
 const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
 const PackDownloadPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.PackDownloadPage })))
 const EventSignUpPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.EventSignUpPage })))
+const PostsScreen = lazy(() => import('./screens/Posts').then((m) => ({ default: m.PostsScreen })))
+const MissionsScreen = lazy(() => import('./screens/Missions').then((m) => ({ default: m.MissionsScreen })))
 const ProtectScreen = lazy(() => import('./screens/Protect').then((m) => ({ default: m.ProtectScreen })))
 const NetworkScreen = lazy(() => import('./screens/Network').then((m) => ({ default: m.NetworkScreen })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
@@ -197,6 +199,8 @@ const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
 const SHOWS: NavItem = { route: 'shows', label: 'Shows', icon: Ticket }
 const NETWORK: NavItem = { route: 'network', label: 'Network', icon: Radio }
 const PROTECT: NavItem = { route: 'protect', label: 'Protect', icon: ShieldAlert }
+const POSTS: NavItem = { route: 'posts', label: 'Posts', icon: Send }
+const MISSIONS: NavItem = { route: 'missions', label: 'Missions', icon: Flag }
 const MORE: NavItem = { route: 'more', label: 'More', icon: Menu }
 const MONEY: NavItem = { route: 'money', label: 'Money', icon: Wallet }
 const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
@@ -206,11 +210,14 @@ const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings
 /** The sidebar lists everything; the phone tab bar keeps four and puts the rest under More. */
 function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
   const books = canSeeMoney(role) ? [SHOWS, MONEY] : []
+  const posting = role === 'street_team' || role === 'collaborator' ? [] : [POSTS]
   const network = role === 'label_admin' || role === 'artist_manager' || role === 'compliance_legal' ? [NETWORK, PROTECT] : []
   const side = canSeeStudio(role)
-    ? [TODAY, STUDIO, CATALOG, ...books, ...network, ARTISTS, TEAM, SETTINGS]
-    : [TODAY, CATALOG, ...books, ...network, ARTISTS, TEAM, SETTINGS]
-  const tabs = canSeeStudio(role) ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE] : [TODAY, CATALOG, ...(books.length ? [SHOWS] : []), ARTISTS, MORE]
+    ? [TODAY, STUDIO, CATALOG, ...books, ...posting, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
+    : [TODAY, CATALOG, ...books, ...posting, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
+  const tabs = canSeeStudio(role)
+    ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE]
+    : [TODAY, CATALOG, books.length ? SHOWS : MISSIONS, ARTISTS, MORE]
   return { side, tabs }
 }
 
@@ -298,6 +305,10 @@ function Shell() {
       <NetworkScreen params={params} />
     ) : route === 'protect' ? (
       <ProtectScreen params={params} />
+    ) : route === 'posts' ? (
+      <PostsScreen />
+    ) : route === 'missions' ? (
+      <MissionsScreen />
     ) : route === 'more' ? (
       <MoreScreen items={nav.side.filter((n) => !nav.tabs.some((t) => t.route === n.route))} />
     ) : route === 'artists' ? (

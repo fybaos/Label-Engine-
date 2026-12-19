@@ -2,14 +2,14 @@
 
 One place to run an independent music business: your own releases, the artists you produce, mix or manage, your team, and the business around the music. It's built for reggae and dancehall but works in any market, on phone and desktop.
 
-This is **Phase 0, the foundation**: labels, roles, artists, tasks and approvals, with access rules enforced by the database itself. The full roadmap is in the "Fyba OS Build Plan" doc.
+Phases 0 to 10 of the "Fyba OS Build Plan" are built: catalog and rights, the studio desk, the launch kit and numbers, money and royalties, shows, the industry network, posting, missions and protection. Access rules are enforced by the database itself. What still needs outside accounts is listed at the end of HANDOFF.md.
 
 - **Start here:** [HANDOFF.md](HANDOFF.md) covers the 10-minute setup, what's proven and what's next.
 - **App:** `apps/web` (React, TypeScript, Vite, Tailwind). It's an installable web app, light and dark.
 - **Database:** `supabase/migrations`, with checks in `supabase/tests`.
 
 ```
-scripts/test-db.sh                      # 598 database access checks on a throwaway Postgres
+scripts/test-db.sh                      # 623 database access checks on a throwaway Postgres
 cd apps/web && npm install && npm run dev
 ```
 
