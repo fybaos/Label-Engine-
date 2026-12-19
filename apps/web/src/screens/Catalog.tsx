@@ -22,7 +22,7 @@ import {
 import { useAction, useLoad, type Loaded } from '../lib/hooks'
 import { runSymphonicImport } from '../lib/importSymphonic'
 import { planSymphonicImport, readSymphonicEarnings, type ImportPlan } from '../lib/symphonic'
-import { canSeeMoney, managesArtist } from '../lib/roles'
+import { managesArtist } from '../lib/roles'
 import { db, ok, rows } from '../lib/supabase'
 import { friendlyError } from '../lib/text'
 import type { Artist } from '../lib/types'
@@ -198,23 +198,11 @@ function ReleaseList({ data, reload }: { data: CatalogData; reload: () => void }
           <a className="btn btn-quiet" href="#/catalog/numbers">
             Numbers
           </a>
-          {canSeeMoney(me.role) ? (
-            <a className="btn btn-quiet" href="#/money">
-              Money
-            </a>
-          ) : null}
         </div>
       ) : !adding && !importing ? (
-        <div className="flex flex-wrap gap-2">
-          <a className="btn btn-quiet" href="#/catalog/numbers">
-            Numbers
-          </a>
-          {canSeeMoney(me.role) ? (
-            <a className="btn btn-quiet" href="#/money">
-              Money
-            </a>
-          ) : null}
-        </div>
+        <a className="btn btn-quiet" href="#/catalog/numbers">
+          Numbers
+        </a>
       ) : null}
       {adding ? <AddRelease artists={manageable} onDone={(created) => (created ? reload() : setAdding(false))} /> : null}
       {importing ? (

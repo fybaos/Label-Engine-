@@ -92,11 +92,24 @@ To sign in, use the email of the Fyba OS Supabase account (see below for why). F
 
 **To put it live** (waits on your yes): merge the PR, then run Actions → Deploy database. The migration only adds tables and columns; it changes nothing that's there.
 
+## Phase 7: bookings and touring (built 19 Dec 2026, draft PR, not live yet)
+
+**Database** (`supabase/migrations/20261219000001_bookings.sql`)
+- **Shows** for one artist on one date, with promoter, venue, fee, bonus, deposit %, commission %, per diems and an advancing sheet (contact on the day, set time, load-in, soundcheck, hotel, ground, hospitality, tech).
+- **Stages** move only through `move_show()`: inquiry, offer out, confirmed, advanced, played, settled, or cancelled with a reason. Confirming needs a fee. Advancing needs the deposit in, a contact on the day, and nobody whose passport runs out before the show. Playing waits for the date. Settling needs every cent in, and then the money is frozen.
+- **Touring party:** name, role, per diem or not, and only the passport's country and expiry date. Passport numbers are never stored.
+- **Costs** with who pays them. Promoter-paid costs are kept but don't come off the net. `show_money` works out deposit, received, balance, commission, costs, per diems and net.
+- Admins and the artist's manager run shows; the artist and compliance read them; street team and collaborators see none.
+- **38 more checks** in `supabase/tests/90_bookings.test.sql` (544 database checks in total).
+
+**App**
+- **Shows:** coming up and past, each with its stage and the most urgent warning. A show page has the stage bar with the next step, money and payments, the touring party with passport warnings (expired, or under six months left abroad), per diems, the advancing sheet (printable), costs and details.
+- **Phone:** the tab bar keeps four tabs and a **More** tab for everything else.
+
 ## Next
 
 These are from the build plan, in its order.
 - **Phase 4, auto-posting and messaging:** needs your accounts first. That means a Meta developer app with Professional Instagram accounts, a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler.
 - **Phase 5, the rest:** the contract X-ray (an AI review of incoming contracts, which needs an AI API key and the attorney's clause review) and society export files (BMI, The MLC, SoundExchange).
-- **Phase 7:** bookings and touring.
 - **Phase 8:** industry network and radio.
 - **Card payments that confirm themselves:** the client link now takes PayPal.me and any pay link, confirmed by hand. Automatic confirmation needs a PayPal or WiPay business account and its API keys.
