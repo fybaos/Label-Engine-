@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Disc3, Headphones, ListChecks, MicVocal, Settings, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Headphones, ListChecks, Menu, MicVocal, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -16,6 +16,7 @@ import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } fro
 // Bigger screens load when first opened, so the app (and a client's link) starts fast.
 const CatalogScreen = lazy(() => import('./screens/Catalog').then((m) => ({ default: m.CatalogScreen })))
 const MoneyScreen = lazy(() => import('./screens/Money').then((m) => ({ default: m.MoneyScreen })))
+const ShowsScreen = lazy(() => import('./screens/Shows').then((m) => ({ default: m.ShowsScreen })))
 const StudioScreen = lazy(() => import('./screens/Studio').then((m) => ({ default: m.StudioScreen })))
 const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ default: m.ClientLinkPage })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
@@ -182,18 +183,41 @@ interface NavItem {
 const TODAY: NavItem = { route: 'today', label: 'Today', icon: ListChecks }
 const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
 const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
+const SHOWS: NavItem = { route: 'shows', label: 'Shows', icon: Ticket }
+const MORE: NavItem = { route: 'more', label: 'More', icon: Menu }
 const MONEY: NavItem = { route: 'money', label: 'Money', icon: Wallet }
 const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
 const TEAM: NavItem = { route: 'team', label: 'Team', icon: Users }
 const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings }
 
-/** The sidebar lists everything; the phone tab bar keeps to five (Money opens from Catalog there). */
+/** The sidebar lists everything; the phone tab bar keeps four and puts the rest under More. */
 function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
-  const money = canSeeMoney(role) ? [MONEY] : []
-  if (canSeeStudio(role)) {
-    return { side: [TODAY, STUDIO, CATALOG, ...money, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, STUDIO, CATALOG, ARTISTS, SETTINGS] }
-  }
-  return { side: [TODAY, CATALOG, ...money, ARTISTS, TEAM, SETTINGS], tabs: [TODAY, CATALOG, ARTISTS, TEAM, SETTINGS] }
+  const books = canSeeMoney(role) ? [SHOWS, MONEY] : []
+  const side = canSeeStudio(role)
+    ? [TODAY, STUDIO, CATALOG, ...books, ARTISTS, TEAM, SETTINGS]
+    : [TODAY, CATALOG, ...books, ARTISTS, TEAM, SETTINGS]
+  const tabs = canSeeStudio(role) ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE] : [TODAY, CATALOG, ...(books.length ? [SHOWS] : []), ARTISTS, MORE]
+  return { side, tabs }
+}
+
+/** Phone only: everything that isn't on the tab bar. */
+function MoreScreen({ items }: { items: NavItem[] }) {
+  return (
+    <div>
+      <h1 className="mb-6 text-[1.75rem]">More</h1>
+      <ul className="rows">
+        {items.map(({ route, label, icon: Icon }) => (
+          <li key={route}>
+            <a href={`#/${route}`} className="flex items-center gap-3 py-3.5 font-medium">
+              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+              <span className="flex-1">{label}</span>
+              <ChevronRight size={18} className="text-faint" aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 function LabelSwitcher({ value }: { value: WorkspaceValue }) {
@@ -220,9 +244,10 @@ function Shell() {
   const { route, params } = useRoute()
   const workspace = useWorkspace()
   const nav = navFor(workspace.me.role)
+  const tabRoute: Route = nav.tabs.some((t) => t.route === route) ? route : 'more'
 
   useEffect(() => {
-    const label = nav.side.find((n) => n.route === route)?.label ?? 'Today'
+    const label = nav.side.find((n) => n.route === route)?.label ?? (route === 'more' ? 'More' : 'Today')
     document.title = `${label} – Fyba OS`
     window.scrollTo({ top: 0 })
   }, [route, params[0]])
@@ -232,8 +257,12 @@ function Shell() {
       <StudioScreen params={params} />
     ) : route === 'catalog' ? (
       <CatalogScreen params={params} />
+    ) : route === 'shows' ? (
+      <ShowsScreen params={params} />
     ) : route === 'money' ? (
       <MoneyScreen params={params} />
+    ) : route === 'more' ? (
+      <MoreScreen items={nav.side.filter((n) => !nav.tabs.some((t) => t.route === n.route))} />
     ) : route === 'artists' ? (
       <ArtistsScreen />
     ) : route === 'team' ? (
@@ -301,15 +330,15 @@ function Shell() {
             href={`#/${r}`}
             onClick={(e) => {
               // Tapping the tab you're on jumps back to the top, like native apps.
-              if (route === r) {
+              if (tabRoute === r && route === r) {
                 e.preventDefault()
                 window.scrollTo({ top: 0, behavior: 'smooth' })
               }
             }}
-            aria-current={route === r ? 'page' : undefined}
-            className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium ${route === r ? 'text-ink' : 'text-faint'}`}
+            aria-current={tabRoute === r ? 'page' : undefined}
+            className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium ${tabRoute === r ? 'text-ink' : 'text-faint'}`}
           >
-            <Icon size={22} strokeWidth={route === r ? 2.1 : 1.75} aria-hidden="true" />
+            <Icon size={22} strokeWidth={tabRoute === r ? 2.1 : 1.75} aria-hidden="true" />
             {label}
           </a>
         ))}
