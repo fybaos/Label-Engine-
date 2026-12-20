@@ -103,7 +103,7 @@ insert into public.link_events (org_id, release_id, kind, platform, country, vis
 select pg_temp.id('org'), pg_temp.id('r_island'),
        case when g % 9 = 0 then 'signup' when g % 3 = 0 then 'click' else 'view' end,
        case when g % 3 = 0 and g % 9 <> 0 then (array['spotify','apple_music','youtube','audiomack'])[1 + g % 4] end,
-       (array['JM','GB','US','JP','CA','NG','DE'])[1 + (g * 7) % 7],
+       (array['JM','JM','GB','US','JP','CA','NG','DE','JM','GB','US'])[1 + (g * 5) % 11],
        'v' || (g % 140), now() - (g * interval '37 minutes')
 from generate_series(1, 420) g;
 insert into public.fans (org_id, artist_id, email, name, country, source_release_id, consent_text, consented_at) values

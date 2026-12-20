@@ -8,7 +8,7 @@ import { BLAST_COLUMNS, BLAST_STATUS_LABELS, draftBlast, personalise, type FanBl
 import type { Release } from '../lib/catalog'
 import { useAction, useLoad } from '../lib/hooks'
 import { countryName } from '../lib/launch'
-import { formatWhen } from '../lib/studio'
+import { formatDay, formatWhen } from '../lib/studio'
 import { db, ok, rows, value } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 
@@ -28,7 +28,7 @@ export function FanEmail({ release, artist, countries }: { release: Release; art
         artist,
         title: release.title,
         link: release.link_slug ? `${window.location.origin}/l/${release.link_slug}` : null,
-        releaseDate: release.release_date,
+        releaseDate: release.release_date ? formatDay(release.release_date) : null,
       }),
     [artist, release.title, release.link_slug, release.release_date],
   )
