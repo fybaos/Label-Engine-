@@ -58,9 +58,9 @@ export function PostsScreen() {
     <div>
       <PageHeader title="Posts" />
       <PauseSwitch paused={d.paused} crisis={d.crisis} runs={runs} reload={data.reload} />
+      <Accounts accounts={d.accounts} runs={runs} reload={data.reload} />
       {runs ? <Composer accounts={d.accounts} reload={data.reload} /> : null}
       <Queue posts={d.posts} accounts={d.accounts} runs={runs} reload={data.reload} />
-      <Accounts accounts={d.accounts} runs={runs} reload={data.reload} />
     </div>
   )
 }
@@ -312,7 +312,7 @@ function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs:
   }
 
   return (
-    <section className="mt-12">
+    <section className="mb-10 mt-8">
       <SectionTitle title="Accounts" count={accounts.length} />
       {note ? (
         note.ok ? (

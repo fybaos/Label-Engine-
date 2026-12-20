@@ -37,14 +37,22 @@ function drawPicture(ctx: CanvasRenderingContext2D, p: MemePicture | null, box: 
       ctx.fillRect(box.x, box.y, box.w, box.h)
     }
   } else {
-    ctx.fillStyle = '#26272b'
+    // No picture yet: a warm gradient, so the meme still looks finished.
+    const g = ctx.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h)
+    g.addColorStop(0, '#1f1147')
+    g.addColorStop(0.55, '#7c2d5b')
+    g.addColorStop(1, '#f59e0b')
+    ctx.fillStyle = g
     ctx.fillRect(box.x, box.y, box.w, box.h)
   }
   ctx.restore()
 }
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, art: ImageBitmap | null, width: number, height: number) {
-  ctx.fillStyle = '#0f1013'
+  const g = ctx.createLinearGradient(0, 0, width, height)
+  g.addColorStop(0, '#120a2a')
+  g.addColorStop(1, '#3b1530')
+  ctx.fillStyle = g
   ctx.fillRect(0, 0, width, height)
   if (art) {
     ctx.save()

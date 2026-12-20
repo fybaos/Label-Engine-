@@ -53,7 +53,7 @@ insert into ids select 'p_kem', id from public.parties where name = 'Kemora Lewi
 insert into ids select 'p_tav', id from public.parties where name = 'Tavian Grant';
 
 insert into public.releases (org_id, artist_id, title, release_type, status, release_date, upc, distributor, genre) values
-  (pg_temp.id('org'), pg_temp.id('kemora'), 'Island Fever', 'single', 'submitted', current_date + 12, '196922481031', 'Symphonic', 'Dancehall'),
+  (pg_temp.id('org'), pg_temp.id('kemora'), 'Island Fever', 'single', 'submitted', current_date + 30, '196922481031', 'Symphonic', 'Dancehall'),
   (pg_temp.id('org'), pg_temp.id('fyba'), 'Night Shift Riddim', 'riddim', 'in_progress', current_date + 40, null, 'Symphonic', 'Dancehall'),
   (pg_temp.id('org'), pg_temp.id('tavi'), 'Roots & Culture', 'ep', 'live', current_date - 60, '196922480997', 'Symphonic', 'Reggae'),
   (pg_temp.id('org'), pg_temp.id('kemora'), 'Hawt Of It', 'single', 'live', current_date - 120, '196922480001', 'Symphonic', 'Dancehall');
