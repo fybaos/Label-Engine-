@@ -2,20 +2,26 @@
 // Publishing itself waits for the accounts to be connected through each
 // platform's official sign-in; until then approved posts are held.
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArtistChip, Button, Dot, Empty, ErrorNote, Field, Loading, PageHeader, SectionTitle } from '../components/ui'
+import { ArtistChip, Button, Dot, Empty, ErrorNote, Field, Loading, Note, PageHeader, SectionTitle } from '../components/ui'
 import { useAction, useLoad } from '../lib/hooks'
 import {
   ACCOUNT_COLUMNS,
   CAPTION_LIMITS,
+  KIND_LABELS,
+  MONETIZATION_LABELS,
   PLATFORM_NAMES,
   POST_COLUMNS,
   POST_STATUS_LABELS,
   captionLength,
   captionProblems,
+  type AccountKind,
+  type Monetization,
   type Post,
   type SocialAccount,
   type SocialPlatform,
 } from '../lib/posting'
+import { NotSetUp, callWorker, takeConnectNote, useConnectSetup } from '../lib/api'
+import { PROVIDER_FOR, PROVIDER_SETUP, redirectUri, type ConnectProvider } from '../lib/connect'
 import { managesArtist } from '../lib/roles'
 import { formatWhen } from '../lib/studio'
 import { db, ok, rows } from '../lib/supabase'
@@ -258,8 +264,12 @@ function Queue({ posts, accounts, runs, reload }: { posts: Post[]; accounts: Soc
 function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs: boolean; reload: () => void }) {
   const { org, me, myLinks, artists, artistById } = useWorkspace()
   const action = useAction()
+  const setup = useConnectSetup()
+  const [note] = useState(takeConnectNote)
+  const [needsSetup, setNeedsSetup] = useState<ConnectProvider | null>(null)
   const mine = artists.filter((a) => managesArtist(me.role, a.id, myLinks))
   const [platform, setPlatform] = useState<SocialPlatform>('instagram')
+  const [kind, setKind] = useState<AccountKind>('own')
   const [handle, setHandle] = useState('')
   const [artistId, setArtistId] = useState(me.role === 'label_admin' ? '' : (mine[0]?.id ?? ''))
 
@@ -267,7 +277,7 @@ function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs:
     event.preventDefault()
     if (!handle.trim()) return action.setError('Add the handle.')
     const done = await action.run(async () =>
-      ok(await db().from('social_accounts').insert({ org_id: org.id, artist_id: artistId || null, platform, handle: handle.trim().replace(/^@/, '') })),
+      ok(await db().from('social_accounts').insert({ org_id: org.id, artist_id: artistId || null, platform, kind, handle: handle.trim().replace(/^@/, '') })),
     )
     if (done) {
       setHandle('')
@@ -278,25 +288,88 @@ function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs:
     const done = await action.run(async () => ok(await db().from('social_accounts').delete().eq('id', id)))
     if (done) reload()
   }
+  async function change(id: string, patch: Partial<Pick<SocialAccount, 'kind' | 'monetization'>>) {
+    const done = await action.run(async () => ok(await db().from('social_accounts').update(patch).eq('id', id)))
+    if (done) reload()
+  }
+  async function connect(account: SocialAccount) {
+    const provider = PROVIDER_FOR[account.platform]
+    if (!provider) return
+    setNeedsSetup(null)
+    await action.run(async () => {
+      try {
+        const { url } = await callWorker<{ url: string }>('/api/connect/start', { account: account.id })
+        window.location.assign(url)
+      } catch (error) {
+        if (error instanceof NotSetUp) setNeedsSetup(provider)
+        else throw error
+      }
+    })
+  }
+  async function disconnect(id: string) {
+    const done = await action.run(async () => ok(await db().rpc('disconnect_account', { p_account: id })))
+    if (done) reload()
+  }
 
   return (
     <section className="mt-12">
       <SectionTitle title="Accounts" count={accounts.length} />
+      {note ? (
+        note.ok ? (
+          <Note>{PLATFORM_NAMES[note.platform as SocialPlatform] ?? 'The account'} is connected.</Note>
+        ) : (
+          <ErrorNote message={`${PLATFORM_NAMES[note.platform as SocialPlatform] ?? 'The account'} didn’t connect${note.why ? `: ${note.why}` : '.'}`} />
+        )
+      ) : null}
       {accounts.length ? (
         <ul className="rows">
           {accounts.map((a) => {
             const artist = a.artist_id ? artistById.get(a.artist_id) : undefined
+            const provider = PROVIDER_FOR[a.platform]
+            const connected = a.connection === 'connected'
+            const canRun = runs && (me.role === 'label_admin' || (a.artist_id ? managesArtist(me.role, a.artist_id, myLinks) : false))
             return (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{PLATFORM_NAMES[a.platform]}</span> <span className="text-muted">@{a.handle}</span>
-                  {artist ? <span className="text-sm text-muted"> · {artist.name}</span> : null}
+                  <span className="block text-sm text-muted">
+                    {KIND_LABELS[a.kind]}
+                    {artist ? ` · ${artist.name}` : ''}
+                    {connected && a.external_name ? ` · signed in as ${a.external_name}` : ''}
+                  </span>
                 </span>
+                {canRun ? (
+                  <select
+                    className="input w-auto py-1 text-sm"
+                    aria-label="Monetization"
+                    value={a.monetization}
+                    onChange={(e) => void change(a.id, { monetization: e.target.value as Monetization })}
+                  >
+                    {(Object.keys(MONETIZATION_LABELS) as Monetization[]).map((m) => (
+                      <option key={m} value={m}>
+                        {MONETIZATION_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-sm text-muted">{MONETIZATION_LABELS[a.monetization]}</span>
+                )}
                 <span className="flex items-center gap-2 text-sm text-muted">
-                  <Dot tone={a.connection === 'connected' ? 'green' : a.connection === 'needs_attention' ? 'red' : 'none'} />
-                  {a.connection === 'connected' ? 'Connected' : a.connection === 'needs_attention' ? 'Reconnect' : 'Not connected'}
+                  <Dot tone={connected ? 'green' : a.connection === 'needs_attention' ? 'red' : 'none'} />
+                  {connected ? 'Connected' : a.connection === 'needs_attention' ? 'Sign in again' : provider ? 'Not connected' : 'Post from your phone'}
                 </span>
-                {runs ? (
+                {canRun && provider ? (
+                  connected ? (
+                    <Button variant="ghost" busy={action.busy} onClick={() => void disconnect(a.id)}>
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button variant="primary" busy={action.busy} onClick={() => void connect(a)}>
+                      {a.connection === 'needs_attention' ? 'Reconnect' : `Connect`}
+                    </Button>
+                  )
+                ) : null}
+                {canRun ? (
                   <Button variant="ghost" busy={action.busy} onClick={() => void remove(a.id)}>
                     Remove
                   </Button>
@@ -306,13 +379,23 @@ function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs:
           })}
         </ul>
       ) : null}
+      {needsSetup ? <SetupSheet provider={needsSetup} onClose={() => setNeedsSetup(null)} /> : null}
       {runs ? (
-        <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-[10rem_1fr_1fr_auto] sm:items-end">
+        <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-[9rem_9rem_1fr_1fr_auto] sm:items-end">
           <Field label="Platform">
             <select className="input" value={platform} onChange={(e) => setPlatform(e.target.value as SocialPlatform)}>
               {PLATFORMS.map((p) => (
                 <option key={p} value={p}>
                   {PLATFORM_NAMES[p]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Kind">
+            <select className="input" value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
+              {(Object.keys(KIND_LABELS) as AccountKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
                 </option>
               ))}
             </select>
@@ -336,7 +419,40 @@ function Accounts({ accounts, runs, reload }: { accounts: SocialAccount[]; runs:
         </form>
       ) : null}
       <ErrorNote message={action.error} />
-      <p className="mt-3 text-xs text-faint">Connecting uses each platform’s own sign-in. Passwords are never asked for or stored.</p>
+      <p className="mt-3 text-xs text-faint">
+        {Object.values(setup.platforms).some(Boolean)
+          ? 'Connect opens each platform’s own sign-in. Fyba OS never sees or keeps a password.'
+          : 'Connect opens each platform’s own sign-in once its app is set up. Fyba OS never sees or keeps a password.'}
+      </p>
     </section>
+  )
+}
+
+function SetupSheet({ provider, onClose }: { provider: ConnectProvider; onClose: () => void }) {
+  const info = PROVIDER_SETUP[provider]
+  const origin = window.location.origin
+  const platforms = (Object.keys(PROVIDER_FOR) as SocialPlatform[]).filter((p) => PROVIDER_FOR[p] === provider)
+  return (
+    <div className="mt-4 rounded-xl border border-line p-4 text-sm">
+      <p className="font-medium">{info.name} needs a one-time setup</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+        <li>Make an app at {info.where}.</li>
+        <li>
+          Add this sign-in return address:{' '}
+          {platforms.map((p) => (
+            <code key={p} className="block break-all text-ink">
+              {redirectUri(origin, p)}
+            </code>
+          ))}
+        </li>
+        <li>
+          In Cloudflare, add the app’s keys to the fyba-os Worker as secrets: <code className="text-ink">{info.secrets.join(', ')}</code>, plus{' '}
+          <code className="text-ink">TOKEN_KEY</code> once (any long random text).
+        </li>
+      </ol>
+      <Button variant="ghost" className="mt-2" onClick={onClose}>
+        Close
+      </Button>
+    </div>
   )
 }
