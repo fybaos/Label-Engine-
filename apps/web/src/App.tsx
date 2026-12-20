@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ChevronRight, Disc3, Flag, Laugh, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Flag, House, Laugh, MessageCircle, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -12,6 +12,7 @@ import { CreateLabel, FullPageError, SetupNeeded, SignIn, Splash } from './scree
 import { SettingsScreen } from './screens/Settings'
 import { TeamScreen } from './screens/Team'
 import { TodayScreen } from './screens/Today'
+import { HomeScreen } from './screens/Home'
 import { loadOrgData, useWorkspace, WorkspaceProvider, type WorkspaceValue } from './workspace'
 
 // Bigger screens load when first opened, so the app (and a client's link) starts fast.
@@ -27,6 +28,7 @@ const MemesScreen = lazy(() => import('./screens/Memes').then((m) => ({ default:
 const MissionsScreen = lazy(() => import('./screens/Missions').then((m) => ({ default: m.MissionsScreen })))
 const ProtectScreen = lazy(() => import('./screens/Protect').then((m) => ({ default: m.ProtectScreen })))
 const NetworkScreen = lazy(() => import('./screens/Network').then((m) => ({ default: m.NetworkScreen })))
+const AskScreen = lazy(() => import('./screens/Ask').then((m) => ({ default: m.AskScreen })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
 
 const ORG_KEY = 'fyba-os.current-label'
@@ -195,13 +197,15 @@ interface NavItem {
   icon: LucideIcon
 }
 
-const TODAY: NavItem = { route: 'today', label: 'Today', icon: ListChecks }
+const HOME: NavItem = { route: 'home', label: 'Home', icon: House }
+const ASK: NavItem = { route: 'ask', label: 'Ask', icon: MessageCircle }
+const TODAY: NavItem = { route: 'today', label: 'Tasks', icon: ListChecks }
 const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
-const CATALOG: NavItem = { route: 'catalog', label: 'Catalog', icon: Disc3 }
+const CATALOG: NavItem = { route: 'catalog', label: 'Songs', icon: Disc3 }
 const SHOWS: NavItem = { route: 'shows', label: 'Shows', icon: Ticket }
 const NETWORK: NavItem = { route: 'network', label: 'Network', icon: Radio }
 const PROTECT: NavItem = { route: 'protect', label: 'Protect', icon: ShieldAlert }
-const POSTS: NavItem = { route: 'posts', label: 'Posts', icon: Send }
+const POSTS: NavItem = { route: 'posts', label: 'Content', icon: Send }
 const MEMES: NavItem = { route: 'memes', label: 'Memes', icon: Laugh }
 const MISSIONS: NavItem = { route: 'missions', label: 'Missions', icon: Flag }
 const MORE: NavItem = { route: 'more', label: 'More', icon: Menu }
@@ -210,18 +214,15 @@ const ARTISTS: NavItem = { route: 'artists', label: 'Artists', icon: MicVocal }
 const TEAM: NavItem = { route: 'team', label: 'Team', icon: Users }
 const SETTINGS: NavItem = { route: 'settings', label: 'Settings', icon: Settings }
 
-/** The sidebar lists everything; the phone tab bar keeps four and puts the rest under More. */
-function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } {
-  const books = canSeeMoney(role) ? [SHOWS, MONEY] : []
+/** The sidebar has the main places first, then the rest of the work; the phone tab bar keeps four and puts the rest under More. */
+function navFor(role: Membership['role']): { main: NavItem[]; work: NavItem[]; side: NavItem[]; tabs: NavItem[] } {
   const posting = role === 'street_team' || role === 'collaborator' ? [] : [POSTS]
+  const money = canSeeMoney(role) ? [MONEY] : []
   const network = role === 'label_admin' || role === 'artist_manager' || role === 'compliance_legal' ? [NETWORK, PROTECT] : []
-  const side = canSeeStudio(role)
-    ? [TODAY, STUDIO, CATALOG, ...books, ...posting, MEMES, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
-    : [TODAY, CATALOG, ...books, ...posting, MEMES, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
-  const tabs = canSeeStudio(role)
-    ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE]
-    : [TODAY, CATALOG, books.length ? SHOWS : MISSIONS, ARTISTS, MORE]
-  return { side, tabs }
+  const main = [HOME, CATALOG, ...posting, MEMES, ASK, ...money]
+  const work = [TODAY, ...(canSeeStudio(role) ? [STUDIO] : []), ...(canSeeMoney(role) ? [SHOWS] : []), MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
+  const tabs = [HOME, CATALOG, posting.length ? POSTS : MEMES, ASK, MORE]
+  return { main, work, side: [...main, ...work], tabs }
 }
 
 /** A strip across every screen while the label's crisis switch is on. */
@@ -296,6 +297,22 @@ function LabelSwitcher({ value }: { value: WorkspaceValue }) {
   )
 }
 
+function SideLink({ item, current }: { item: NavItem; current: Route }) {
+  const { route: r, label, icon: Icon } = item
+  return (
+    <a
+      href={`#/${r}`}
+      aria-current={current === r ? 'page' : undefined}
+      className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.9375rem] font-medium ${
+        current === r ? 'bg-hover text-ink' : 'text-muted hover:bg-hover hover:text-ink'
+      }`}
+    >
+      <Icon size={18} strokeWidth={1.75} className={current === r ? 'text-accent' : undefined} aria-hidden="true" />
+      {label}
+    </a>
+  )
+}
+
 function Shell() {
   const { route, params } = useRoute()
   const workspace = useWorkspace()
@@ -303,7 +320,7 @@ function Shell() {
   const tabRoute: Route = nav.tabs.some((t) => t.route === route) ? route : 'more'
 
   useEffect(() => {
-    const label = nav.side.find((n) => n.route === route)?.label ?? (route === 'more' ? 'More' : 'Today')
+    const label = nav.side.find((n) => n.route === route)?.label ?? (route === 'more' ? 'More' : 'Home')
     document.title = `${label} – Fyba OS`
     window.scrollTo({ top: 0 })
   }, [route, params[0]])
@@ -335,8 +352,12 @@ function Shell() {
       <TeamScreen />
     ) : route === 'settings' ? (
       <SettingsScreen />
-    ) : (
+    ) : route === 'ask' ? (
+      <AskScreen params={params} />
+    ) : route === 'today' ? (
       <TodayScreen />
+    ) : (
+      <HomeScreen />
     )
 
   return (
@@ -349,7 +370,7 @@ function Shell() {
       </a>
 
       {/* Desktop: a narrow channel strip down the left. */}
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-line bg-sunken px-3 py-5 md:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 overflow-y-auto border-r border-line bg-sunken px-3 py-5 md:flex">
         <div className="px-2">
           <Wordmark />
         </div>
@@ -357,18 +378,12 @@ function Shell() {
           <LabelSwitcher value={workspace} />
         </div>
         <nav aria-label="Main" className="grid gap-0.5">
-          {nav.side.map(({ route: r, label, icon: Icon }) => (
-            <a
-              key={r}
-              href={`#/${r}`}
-              aria-current={route === r ? 'page' : undefined}
-              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.9375rem] font-medium ${
-                route === r ? 'bg-hover text-ink' : 'text-muted hover:bg-hover hover:text-ink'
-              }`}
-            >
-              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-              {label}
-            </a>
+          {nav.main.map((item) => (
+            <SideLink key={item.route} item={item} current={route} />
+          ))}
+          <p className="mb-1 mt-5 px-2.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-faint">Work</p>
+          {nav.work.map((item) => (
+            <SideLink key={item.route} item={item} current={route} />
           ))}
         </nav>
         <p className="mt-auto truncate px-2 text-xs text-faint">{workspace.me.email}</p>
@@ -381,7 +396,7 @@ function Shell() {
       </header>
 
       <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
-        <div className="mx-auto w-full max-w-3xl">
+        <div className={`mx-auto w-full ${route === 'home' ? 'max-w-6xl' : 'max-w-3xl'}`}>
           <DemoStrip />
           <CrisisBanner orgId={workspace.org.id} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
@@ -404,7 +419,7 @@ function Shell() {
               }
             }}
             aria-current={tabRoute === r ? 'page' : undefined}
-            className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium ${tabRoute === r ? 'text-ink' : 'text-faint'}`}
+            className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium ${tabRoute === r ? 'text-accent' : 'text-faint'}`}
           >
             <Icon size={22} strokeWidth={tabRoute === r ? 2.1 : 1.75} aria-hidden="true" />
             {label}
