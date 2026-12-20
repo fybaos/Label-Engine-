@@ -31,8 +31,9 @@ export default defineConfig({
         // from the database: no API responses are cached.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
-        // Smart links (/l/...) are drawn by the worker for fans; never answer them from the app's cache.
-        navigateFallbackDenylist: [/^\/l\//],
+        // Smart links (/l/...), account sign-ins (/connect/...), unsubscribe links (/u/...) and
+        // the API are answered by the worker; never answer them from the app's cache.
+        navigateFallbackDenylist: [/^\/l\//, /^\/connect\//, /^\/u\//, /^\/api\//],
       },
     }),
   ],

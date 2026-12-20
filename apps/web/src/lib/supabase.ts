@@ -1,11 +1,22 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { demoFetch, demoSessionStorage, isDemo } from '../demo/demo'
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 
-/** Null until apps/web/.env.local holds the project URL and publishable key. */
-export const supabase: SupabaseClient | null =
-  url && key
+/** Null until apps/web/.env.local holds the project URL and publishable key. At ?demo, sample data in the browser. */
+export const supabase: SupabaseClient | null = isDemo()
+  ? createClient('https://demo.fyba.invalid', 'demo', {
+      global: { fetch: demoFetch },
+      auth: {
+        storageKey: 'fyba-demo-auth',
+        storage: demoSessionStorage('fyba-demo-auth'),
+        persistSession: true,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    })
+  : url && key
     ? createClient(url, key, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
       })

@@ -2,8 +2,9 @@
 //   GET  /l/<slug>               the page (also what WhatsApp, Instagram and X read for previews)
 //   GET  /l/<slug>/go/<platform> counts the click, then sends the fan to that platform
 //   POST /l/<slug>/join          adds a fan to the artist's mailing list
-// It talks to Supabase with the public key only, through the three
-// functions signed-out visitors are allowed to run.
+// It talks to Supabase with the public key only, through the functions
+// signed-out visitors are allowed to run. worker/connect.ts adds account
+// sign-ins, email blasts and the fan's unsubscribe link.
 import {
   isBot,
   parseLinkPath,
@@ -14,8 +15,9 @@ import {
   type LinkRoute,
   type SmartLink,
 } from '../src/lib/smartlink'
+import { handleApi, type ApiEnv } from './connect'
 
-export interface Env {
+export interface Env extends ApiEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
@@ -123,7 +125,10 @@ export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(request.url)
     const route = parseLinkPath(url.pathname)
-    if (!route) return env.ASSETS.fetch(request)
+    if (!route) {
+      const api = await handleApi(request, env, url)
+      return api ?? env.ASSETS.fetch(request)
+    }
     return handleLink(request as CfRequest, env, ctx, url, route)
   },
 }

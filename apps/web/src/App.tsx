@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ChevronRight, Disc3, Flag, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Flag, Laugh, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
+import { isDemo } from './demo/demo'
 import { db, rows, supabase } from './lib/supabase'
 import type { Membership, Organization } from './lib/types'
 import { ArtistsScreen } from './screens/Artists'
@@ -22,6 +23,7 @@ const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ 
 const PackDownloadPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.PackDownloadPage })))
 const EventSignUpPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.EventSignUpPage })))
 const PostsScreen = lazy(() => import('./screens/Posts').then((m) => ({ default: m.PostsScreen })))
+const MemesScreen = lazy(() => import('./screens/Memes').then((m) => ({ default: m.MemesScreen })))
 const MissionsScreen = lazy(() => import('./screens/Missions').then((m) => ({ default: m.MissionsScreen })))
 const ProtectScreen = lazy(() => import('./screens/Protect').then((m) => ({ default: m.ProtectScreen })))
 const NetworkScreen = lazy(() => import('./screens/Network').then((m) => ({ default: m.NetworkScreen })))
@@ -200,6 +202,7 @@ const SHOWS: NavItem = { route: 'shows', label: 'Shows', icon: Ticket }
 const NETWORK: NavItem = { route: 'network', label: 'Network', icon: Radio }
 const PROTECT: NavItem = { route: 'protect', label: 'Protect', icon: ShieldAlert }
 const POSTS: NavItem = { route: 'posts', label: 'Posts', icon: Send }
+const MEMES: NavItem = { route: 'memes', label: 'Memes', icon: Laugh }
 const MISSIONS: NavItem = { route: 'missions', label: 'Missions', icon: Flag }
 const MORE: NavItem = { route: 'more', label: 'More', icon: Menu }
 const MONEY: NavItem = { route: 'money', label: 'Money', icon: Wallet }
@@ -213,8 +216,8 @@ function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } 
   const posting = role === 'street_team' || role === 'collaborator' ? [] : [POSTS]
   const network = role === 'label_admin' || role === 'artist_manager' || role === 'compliance_legal' ? [NETWORK, PROTECT] : []
   const side = canSeeStudio(role)
-    ? [TODAY, STUDIO, CATALOG, ...books, ...posting, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
-    : [TODAY, CATALOG, ...books, ...posting, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
+    ? [TODAY, STUDIO, CATALOG, ...books, ...posting, MEMES, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
+    : [TODAY, CATALOG, ...books, ...posting, MEMES, MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
   const tabs = canSeeStudio(role)
     ? [TODAY, STUDIO, CATALOG, ARTISTS, MORE]
     : [TODAY, CATALOG, books.length ? SHOWS : MISSIONS, ARTISTS, MORE]
@@ -222,6 +225,19 @@ function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } 
 }
 
 /** A strip across every screen while the label's crisis switch is on. */
+/** At ?demo, a strip that says this is sample data. */
+function DemoStrip() {
+  if (!isDemo()) return null
+  return (
+    <div className="mb-6 flex items-center justify-between gap-3 rounded-xl bg-sunken px-4 py-2.5 text-sm">
+      <span className="font-medium">Demo with sample data. Nothing is saved.</span>
+      <a href="/" className="text-muted hover:text-ink">
+        Leave
+      </a>
+    </div>
+  )
+}
+
 function CrisisBanner({ orgId }: { orgId: string }) {
   const controls = useLoad(
     async () =>
@@ -307,6 +323,8 @@ function Shell() {
       <ProtectScreen params={params} />
     ) : route === 'posts' ? (
       <PostsScreen />
+    ) : route === 'memes' ? (
+      <MemesScreen />
     ) : route === 'missions' ? (
       <MissionsScreen />
     ) : route === 'more' ? (
@@ -364,6 +382,7 @@ function Shell() {
 
       <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
         <div className="mx-auto w-full max-w-3xl">
+          <DemoStrip />
           <CrisisBanner orgId={workspace.org.id} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>

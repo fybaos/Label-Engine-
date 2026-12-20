@@ -27,6 +27,7 @@ import { isValidSlug, slugify, smartLinkUrl } from '../lib/smartlink'
 import { formatDay } from '../lib/studio'
 import { db, ok, rows, value } from '../lib/supabase'
 import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
+import { FanEmail } from './FanEmail'
 import { useWorkspace } from '../workspace'
 
 interface ReleaseLink {
@@ -152,11 +153,23 @@ export function LaunchPage({ release, data, reload }: { release: Release; data: 
             <p className="text-muted">
               Make a short video of the hook with the artwork and lyrics for Reels, TikTok, Shorts and WhatsApp status.
             </p>
-            <a className="btn btn-quiet mt-3" href={`#/catalog/${release.id}/clip`}>
-              Make a clip
-            </a>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a className="btn btn-quiet" href={`#/catalog/${release.id}/clip`}>
+                Make a clip
+              </a>
+              <a className="btn btn-quiet" href="#/memes">
+                Make a meme
+              </a>
+            </div>
           </Section>
           <NumbersSection release={release} launch={launch.data} today={today} />
+          {canManage && release.link_slug ? (
+            <FanEmail
+              release={release}
+              artist={artist}
+              countries={[...new Set(launch.data.fans.flatMap((f) => (f.country ? [f.country] : [])))].sort()}
+            />
+          ) : null}
         </>
       )}
     </div>
@@ -918,7 +931,7 @@ function NumbersSection({ release, launch, today }: { release: Release; launch: 
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm text-muted">Each fan agreed to get email about new music from this artist and can unsubscribe at any time. Sending to them comes with the fan messaging phase.</p>
+          <p className="mt-2 text-sm text-muted">Each fan agreed to get email about new music from this artist and can unsubscribe at any time.</p>
         </div>
       ) : null}
     </Section>

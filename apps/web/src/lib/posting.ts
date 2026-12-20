@@ -1,6 +1,8 @@
 // Phase 4 posting queue and Phase 9 missions: row shapes and caption checks.
 
-export type SocialPlatform = 'instagram' | 'facebook' | 'youtube' | 'x' | 'tiktok' | 'whatsapp_channel'
+export type SocialPlatform = 'instagram' | 'facebook' | 'youtube' | 'x' | 'tiktok' | 'whatsapp_channel' | 'discord'
+export type AccountKind = 'own' | 'artist' | 'brand' | 'meme' | 'fan' | 'managed'
+export type Monetization = 'not_checked' | 'not_eligible' | 'working_on_it' | 'on'
 export type PostStatus = 'draft' | 'approved' | 'publishing' | 'posted' | 'failed' | 'cancelled'
 
 export interface SocialAccount {
@@ -11,6 +13,10 @@ export interface SocialAccount {
   handle: string
   owner_note: string | null
   connection: 'not_connected' | 'connected' | 'needs_attention'
+  kind: AccountKind
+  monetization: Monetization
+  external_name: string | null
+  connected_at: string | null
 }
 
 export interface Post {
@@ -52,7 +58,7 @@ export interface MissionEntry {
   created_at: string
 }
 
-export const ACCOUNT_COLUMNS = 'id, org_id, artist_id, platform, handle, owner_note, connection'
+export const ACCOUNT_COLUMNS = 'id, org_id, artist_id, platform, handle, owner_note, connection, kind, monetization, external_name, connected_at'
 export const POST_COLUMNS = 'id, org_id, artist_id, release_id, caption, media_url, account_ids, scheduled_at, status, approved_at, posted_at, results, created_at'
 export const MISSION_COLUMNS = 'id, org_id, artist_id, title, details, points, due_at, open, created_at'
 export const ENTRY_COLUMNS = 'id, mission_id, user_id, proof_url, proof_note, status, points, created_at'
@@ -64,6 +70,23 @@ export const PLATFORM_NAMES: Record<SocialPlatform, string> = {
   x: 'X',
   tiktok: 'TikTok',
   whatsapp_channel: 'WhatsApp Channel',
+  discord: 'Discord',
+}
+
+export const KIND_LABELS: Record<AccountKind, string> = {
+  own: 'Yours',
+  artist: 'Artist',
+  brand: 'Brand',
+  meme: 'Meme page',
+  fan: 'Fan page',
+  managed: 'You look after it',
+}
+
+export const MONETIZATION_LABELS: Record<Monetization, string> = {
+  not_checked: 'Not checked',
+  not_eligible: 'Not eligible yet',
+  working_on_it: 'Working on it',
+  on: 'Earning',
 }
 
 /** Caption limits per platform (characters). */
@@ -74,6 +97,7 @@ export const CAPTION_LIMITS: Record<SocialPlatform, number> = {
   x: 280,
   tiktok: 2200,
   whatsapp_channel: 4096,
+  discord: 2000,
 }
 
 export const POST_STATUS_LABELS: Record<PostStatus, string> = {

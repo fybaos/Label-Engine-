@@ -159,6 +159,9 @@ export function SignIn() {
           Email me a sign-in link
         </Button>
       </form>
+      <a href="/?demo#/today" className="mt-6 inline-block text-sm font-medium text-muted hover:text-ink">
+        See a demo with sample data
+      </a>
     </Centered>
   )
 }
