@@ -149,10 +149,33 @@ No database change; both run in the browser from data you already have.
 
 **Still needs your accounts before posts actually go out:** a Meta developer app with Professional Instagram accounts (Instagram, Facebook, comment-to-DM), a Google Cloud project with the YouTube APIs, X API access, and a TikTok-approved scheduler. Then the publishing worker (a Cloudflare cron that reads `posts_due`) and the sign-in flows get built.
 
+## Live on 19 Dec 2026
+
+PRs 8 to 13 were merged into main in order, and Actions → Deploy database ran once and succeeded, so every table above is on the live project.
+
+## Connecting accounts, email to fans, memes and the demo (built 20 Dec 2026, draft PR)
+
+**Database** (`supabase/migrations/20261219000005_connect_blasts.sql`)
+- **Accounts** gain Discord, a kind (yours, artist, brand, meme page, fan page, one you look after) and where monetization stands.
+- **Connecting** goes through each platform's own sign-in. `connect_begin()` gives a one-time state (15 minutes); the worker finishes with `connect_finish()`, which works once. Access arrives encrypted by the worker (AES-GCM with `TOKEN_KEY`, which the database never sees) and sits in `private.account_tokens`, which no app user can read. `disconnect_account()` throws it away. WhatsApp Channels stay one-tap.
+- **Email to fans:** `fan_blasts`, written in the app and sent once. `blast_claim()` hands the worker the list (fans who agreed and haven't left, optionally by country) and marks it as going out; the crisis switch stops it. Every fan has their own unsubscribe link (`fan_unsubscribe()`, no sign-in).
+- **33 more checks** in `supabase/tests/99b_connect_blasts.test.sql` (656 database checks in total).
+
+**Worker** (`apps/web/worker/connect.ts`)
+- `/api/connect/start` and `/connect/callback/<platform>` for Meta (Instagram and Facebook), Google (YouTube), X (with PKCE), TikTok and Discord (which creates a channel webhook for missions).
+- `/api/blast/send` sends through Resend, 100 at a time, with one-click unsubscribe headers. `/u/<token>` asks before it unsubscribes, so mail scanners can't.
+- **To switch on**, in Cloudflare → Workers → fyba-os → Settings → Variables, add as secrets: `TOKEN_KEY` (any long random text, once), then per platform `META_APP_ID`/`META_APP_SECRET`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `X_CLIENT_ID`/`X_CLIENT_SECRET`, `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET`, `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, and for email `RESEND_API_KEY` and `BLAST_FROM`. Each platform's app needs the return address `https://<your domain>/connect/callback/<platform>`. The app shows these steps when Connect is pressed before setup. Check scopes and endpoints against each platform's current docs when you make the apps.
+
+**App**
+- **Posts → Accounts:** Connect, Reconnect and Disconnect per account, the kind of page, and monetization.
+- **Memes** (sidebar, and from a release's launch page): top-and-bottom, caption, them-vs-me and big-words memes in 9:16, 4:5 or 1:1, from a photo, a video or the release artwork, with starter lines. Add the song and it saves as a video with the loudest part. Nothing is posted for you.
+- **Launch page → Email fans:** a release-day email drafted for you, by country if you like, saved and sent once.
+- **Demo:** `/?demo` (also linked from the sign-in page) runs the whole app on made-up sample data in the browser. Nothing is sent or saved. `scripts/make-demo-data.sh` rebuilds `apps/web/src/demo/data.json` from `supabase/demo/seed.sql` and the real migrations; dates move with today.
+
 ## Next
 
-- **Connect the accounts** (see Phase 4) and build the publishing worker and Instagram comment-to-DM.
+- **Make the platform apps** (see above), then build the publishing worker that reads `posts_due`, and Instagram comment-to-DM.
 - **Discord** for missions, and **stream recordings into clips** (Phase 9). The clip maker already makes clips from songs.
 - **Contract check, AI version:** needs an AI API key and the attorney's clause-library review.
 - **Card payments that confirm themselves:** needs a PayPal or WiPay business account and its API keys.
-- **Put it live:** merge PRs 8 to 13 in order, then run Actions → Deploy database once. Each migration only adds; none changes data that's there.
+- **Put the 20 Dec work live:** merge its PR, then run Actions → Deploy database once.

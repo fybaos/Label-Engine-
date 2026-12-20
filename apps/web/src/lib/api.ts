@@ -2,6 +2,7 @@
 // signed-in person so the database's own rules decide what they may do.
 import { useEffect, useState } from 'react'
 import type { ConnectSetup } from './connect'
+import { isDemo } from '../demo/demo'
 import { db } from './supabase'
 
 export class NotSetUp extends Error {
@@ -11,6 +12,10 @@ export class NotSetUp extends Error {
 }
 
 export async function callWorker<T>(path: string, body: unknown): Promise<T> {
+  if (isDemo()) {
+    if (path === '/api/connect/start') throw new NotSetUp()
+    throw new Error('This is the demo, so nothing is sent.')
+  }
   const { data } = await db().auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new Error('Sign in again first.')
@@ -34,6 +39,7 @@ const EMPTY: ConnectSetup = {
 export function useConnectSetup(): ConnectSetup {
   const [setup, setSetup] = useState<ConnectSetup>(EMPTY)
   useEffect(() => {
+    if (isDemo()) return
     let live = true
     fetch('/api/connect/setup')
       .then((r) => (r.ok ? (r.json() as Promise<ConnectSetup>) : EMPTY))

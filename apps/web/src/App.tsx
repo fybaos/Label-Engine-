@@ -4,6 +4,7 @@ import { ChevronRight, Disc3, Flag, Laugh, Send, Headphones, ListChecks, Menu, M
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
+import { isDemo } from './demo/demo'
 import { db, rows, supabase } from './lib/supabase'
 import type { Membership, Organization } from './lib/types'
 import { ArtistsScreen } from './screens/Artists'
@@ -224,6 +225,19 @@ function navFor(role: Membership['role']): { side: NavItem[]; tabs: NavItem[] } 
 }
 
 /** A strip across every screen while the label's crisis switch is on. */
+/** At ?demo, a strip that says this is sample data. */
+function DemoStrip() {
+  if (!isDemo()) return null
+  return (
+    <div className="mb-6 flex items-center justify-between gap-3 rounded-xl bg-sunken px-4 py-2.5 text-sm">
+      <span className="font-medium">Demo with sample data. Nothing is saved.</span>
+      <a href="/" className="text-muted hover:text-ink">
+        Leave
+      </a>
+    </div>
+  )
+}
+
 function CrisisBanner({ orgId }: { orgId: string }) {
   const controls = useLoad(
     async () =>
@@ -368,6 +382,7 @@ function Shell() {
 
       <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
         <div className="mx-auto w-full max-w-3xl">
+          <DemoStrip />
           <CrisisBanner orgId={workspace.org.id} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
