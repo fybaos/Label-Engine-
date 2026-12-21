@@ -133,8 +133,23 @@ export default {
       const video = await handleVideo(request, env, url)
       if (video) return video
       const api = await handleApi(request, env, url)
-      return api ?? env.ASSETS.fetch(request)
+      if (api) return api
+      const asset = await env.ASSETS.fetch(request)
+      return url.pathname.startsWith('/assets/') ? missingAssetAs404(asset) : asset
     }
     return handleLink(request as CfRequest, env, ctx, url, route)
   },
+}
+
+/**
+ * A build file that no longer exists (an older build's screen, asked for by a
+ * page opened before a deploy) must be a 404, not the app's page: the app
+ * then reloads itself into the new build instead of failing on HTML.
+ */
+export function missingAssetAs404(response: Response): Response {
+  const type = response.headers.get('content-type') ?? ''
+  if (response.ok && type.includes('text/html')) {
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
+  }
+  return response
 }
