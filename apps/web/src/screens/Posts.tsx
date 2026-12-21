@@ -27,6 +27,7 @@ import { formatWhen } from '../lib/studio'
 import { db, ok, rows } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 import { useWorkspace } from '../workspace'
+import { QuickLinks } from '../components/QuickLinks'
 
 interface PostsData {
   accounts: SocialAccount[]
@@ -57,6 +58,7 @@ export function PostsScreen() {
   return (
     <div>
       <PageHeader title="Posts" />
+      <QuickLinks label="Content tools" links={[{ href: '#/tools/plan', text: 'Plan posts for a release' }, { href: '#/memes', text: 'Make a meme' }, { href: '#/memes/ai', text: 'AI video' }]} />
       <PauseSwitch paused={d.paused} crisis={d.crisis} runs={runs} reload={data.reload} />
       <Accounts accounts={d.accounts} runs={runs} reload={data.reload} />
       {runs ? <Composer accounts={d.accounts} reload={data.reload} /> : null}

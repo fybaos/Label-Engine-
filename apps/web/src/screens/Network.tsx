@@ -35,6 +35,7 @@ import { db, ok, rows } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 import { embedMark, newMarkCode } from '../lib/tracemark'
 import { useWorkspace } from '../workspace'
+import { QuickLinks } from '../components/QuickLinks'
 import { TracePage } from './Protect'
 
 export interface NetworkData {
@@ -92,6 +93,7 @@ export function NetworkScreen({ params }: { params: string[] }) {
   return (
     <div>
       <PageHeader title="Network" />
+      <QuickLinks label="Outreach tools" links={[{ href: '#/tools/doc/pitch', text: 'Pitch email' }, { href: '#/tools/doc/press', text: 'Press release' }, { href: '#/tools/doc/onesheet', text: 'Artist one-sheet' }]} />
       <Tabs current={tab} />
       {tab === 'events' ? (
         <Events data={network.data} runs={runs} reload={network.reload} />

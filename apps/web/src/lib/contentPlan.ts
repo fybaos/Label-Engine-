@@ -39,14 +39,20 @@ const PUSH: PlanInput['pace'][] = ['push']
 
 const tag = (i: PlanInput) => (i.link ? `\n\n${i.link}` : '')
 
+/** "Wed 20 Jan" from 2027-01-20. */
+export function niceDate(day: string): string {
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+}
+const weekday = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+
 const BEATS: Beat[] = [
-  { offset: -14, pace: ALL, platforms: ['instagram', 'tiktok', 'x'], format: 'Photo or short clip', idea: 'Announce the song with the cover art and the date.', caption: (i) => `New music. "${i.title}" out ${i.releaseDate}.` },
+  { offset: -14, pace: ALL, platforms: ['instagram', 'tiktok', 'x'], format: 'Photo or short clip', idea: 'Announce the song with the cover art and the date.', caption: (i) => `New music. "${i.title}" out ${niceDate(i.releaseDate)}.` },
   { offset: -12, pace: STEADY, platforms: ['tiktok', 'instagram'], format: '7 to 10 second clip', idea: 'Studio moment: the hook playing, a reaction, no explaining.', caption: (i) => `This one different. "${i.title}" soon.` },
   { offset: -10, pace: ALL, platforms: ['tiktok', 'instagram', 'youtube'], format: 'Hook clip', idea: 'First play of the hook. Put the catchiest 8 seconds first.', caption: (i) => `Who ready for "${i.title}"?` },
   { offset: -8, pace: PUSH, platforms: ['x', 'facebook'], format: 'Text post', idea: 'Ask fans to finish a lyric from the hook.', caption: () => `Finish the line 👇` },
   { offset: -7, pace: ALL, platforms: ['instagram', 'tiktok'], format: 'Story with link', idea: 'Pre-save or join the list for a first listen. One clear ask.', caption: (i) => `Pre-save "${i.title}" and get it first.${tag(i)}` },
   { offset: -5, pace: STEADY, platforms: ['tiktok', 'instagram'], format: 'Meme with the song', idea: 'A relatable caption meme over the hook (Memes screen).', caption: () => `Tag the one who does this.` },
-  { offset: -3, pace: ALL, platforms: ['tiktok', 'instagram', 'youtube'], format: 'Dance or challenge clip', idea: 'Start a simple move or a duet prompt fans can copy.', caption: (i) => `Show me your version. "${i.title}" Friday.` },
+  { offset: -3, pace: ALL, platforms: ['tiktok', 'instagram', 'youtube'], format: 'Dance or challenge clip', idea: 'Start a simple move or a duet prompt fans can copy.', caption: (i) => `Show me your version. "${i.title}" ${weekday(i.releaseDate)}.` },
   { offset: -1, pace: STEADY, platforms: ['instagram', 'x', 'whatsapp_channel'], format: 'Countdown', idea: 'Tomorrow. Short, excited, with the cover.', caption: (i) => `Tomorrow. "${i.title}".` },
   { offset: 0, pace: ALL, platforms: ['instagram', 'tiktok', 'x', 'facebook', 'youtube', 'whatsapp_channel'], format: 'Release post', idea: 'Out now everywhere. Link in bio and stories, pin it.', caption: (i) => `"${i.title}" out now everywhere.${tag(i)}` },
   { offset: 0, pace: STEADY, platforms: ['tiktok', 'instagram'], format: 'Hook clip', idea: 'Same hook, new angle: a reaction or lyric on screen.', caption: (i) => `"${i.title}" out now. Run it up.` },

@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Calculator, CalendarDays, Copy, Download, FileText, Printer } from 'lucide-react'
 import { BackLink, Button, ErrorNote, Field, Note, PageHeader } from '../components/ui'
 import { money, playsFor, recoupment, showBudget, splitAmount, STREAM_RATES, streamEarnings, type Share, type StreamLine } from '../lib/calculators'
-import { buildPlan, offsetLabel, type PlanInput } from '../lib/contentPlan'
+import { buildPlan, niceDate, offsetLabel, type PlanInput } from '../lib/contentPlan'
 import { useAction, useLoad } from '../lib/hooks'
 import { PLATFORM_NAMES, type SocialPlatform } from '../lib/posting'
 import { managesArtist } from '../lib/roles'
@@ -227,7 +227,7 @@ function Planner() {
               <li key={i} className="card grid gap-1 p-4 sm:grid-cols-[9rem_1fr]">
                 <div>
                   <p className="text-sm font-semibold">{offsetLabel(p.offset)}</p>
-                  <p className="text-sm text-faint">{p.day}</p>
+                  <p className="text-sm text-faint">{niceDate(p.day)}</p>
                 </div>
                 <div>
                   <p className="text-sm">

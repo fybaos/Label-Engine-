@@ -79,6 +79,11 @@ describe('content plan', () => {
     const plan = buildPlan({ ...base, platforms: [...base.platforms], pace: 'light', link: 'https://fyba.example/l/island' })
     expect(plan.find((p) => p.offset === 0)!.caption).toContain('https://fyba.example/l/island')
   })
+  it('names the real weekday and a readable date', () => {
+    const plan = buildPlan({ ...base, platforms: [...base.platforms], pace: 'light' })
+    expect(plan[0]!.caption).toContain('Wed 20 Jan')
+    expect(plan.find((p) => p.offset === -3)!.caption).toContain('Wednesday')
+  })
   it('labels days plainly', () => {
     expect(offsetLabel(0)).toBe('Release day')
     expect(offsetLabel(-14)).toBe('2 weeks before')

@@ -34,6 +34,7 @@ import { LaunchPage } from './Launch'
 const ClipMaker = lazy(() => import('./Clip').then((m) => ({ default: m.ClipMaker })))
 import { NumbersPage } from './Numbers'
 import { ContractXrayPage, SocietyExportsPage } from './Rights'
+import { AddArtist } from './Artists'
 import { artworkPublicUrl } from '../lib/artwork'
 import { daysBetween, dayKey, deviceTimeZone } from '../lib/time'
 
@@ -231,8 +232,15 @@ function ReleaseList({ data, reload }: { data: CatalogData; reload: () => void }
               ? 'Add your next single, or bring in everything that\u2019s out already with Import from Symphonic.'
               : artists.length
                 ? 'Your label hasn’t added releases for your artists yet.'
-                : 'Add an artist first on the Artists page.'}
+                : me.role === 'label_admin' || me.role === 'artist_manager'
+                  ? 'First, the artist these songs are by. Most producers start with themselves.'
+                  : 'A label admin adds the artists first.'}
           </Empty>
+          {!artists.length && (me.role === 'label_admin' || me.role === 'artist_manager') ? (
+            <div className="mt-4">
+              <AddArtist onDone={() => undefined} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <ul className="rows mt-6">
