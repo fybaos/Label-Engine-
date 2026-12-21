@@ -9,7 +9,7 @@ Phases 0 to 10 of the "Fyba OS Build Plan" are built: catalog and rights, the st
 - **Database:** `supabase/migrations`, with checks in `supabase/tests`.
 
 ```
-scripts/test-db.sh                      # 656 database access checks on a throwaway Postgres
+scripts/test-db.sh                      # 674 database access checks on a throwaway Postgres
 cd apps/web && npm install && npm run dev
 ```
 

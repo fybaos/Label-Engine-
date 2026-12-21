@@ -172,6 +172,19 @@ PRs 8 to 13 were merged into main in order, and Actions → Deploy database ran 
 - **Launch page → Email fans:** a release-day email drafted for you, by country if you like, saved and sent once.
 - **Demo:** `/?demo` (also linked from the sign-in page) runs the whole app on made-up sample data in the browser. Nothing is sent or saved. `scripts/make-demo-data.sh` rebuilds `apps/web/src/demo/data.json` from `supabase/demo/seed.sql` and the real migrations; dates move with today.
 
+## Ask Fyba, the agents, the Daily Manager and the new look (built 21 Dec 2026)
+
+**Look:** two dark themes, picked in Settings → Look. Studio Night (near-black and warm amber, Space Grotesk) is the default; Yard Glass (deep green glass and lime, Plus Jakarta Sans) is the other. Tokens live in `apps/web/src/index.css`; `lib/theme.ts` keeps the choice on the device. Printing still uses white paper.
+
+**Home** (`screens/Home.tsx`) replaces the task list as the first screen: the next release (countdown, launch steps, sign-ups, the Spotify pitch window), today's posts, songs that need a push (from the Numbers findings), Ask Fyba and this month's numbers. Tasks moved to the sidebar's Work group. Navigation: Home, Songs, Content, Memes, Ask, Money, then Work.
+
+**Ask Fyba** (`screens/Ask.tsx`, `lib/guides.ts`, `lib/agents.ts`):
+- 8 guides (releasing, royalties, registration, copyright and riddims, deals, pitching, content, the team) and 6 playbooks covering the subjects of the build plan's books (Passman 11th, Allen 6th, Harrison 9th, Kohn 5th, Brabec 8th, Reynolds 3rd), all in our own words. Registration draws on Royalti.io's Apache-2.0 notes on CWR.
+- 11 helpers: Ask Fyba (expert), Growth Analyst, Content, Pitch & Press, Contract X-Ray, Deal Desk, Inbox Triage, Manager, Booking, Video, Design. Each is Claude with a job description, grounded in the guides and the label's own details (next releases; numbers for Growth; the rate card for Deal Desk).
+- Without a key, questions are answered from the guides. With the worker secret `ANTHROPIC_API_KEY` (the label's own key, billed per use), `worker/agent.ts` streams answers from `claude-opus-5-5` with server-side fallbacks. Only signed-in members of a label can ask. Nothing a helper writes is sent anywhere.
+
+**Daily Manager** (`supabase/migrations/20261221000001_daily_manager.sql`): `run_daily_checks(org)` runs once a day per label when a label admin opens Home. It adds one task (source `agent`) per finding, never twice: a release in the next 8 weeks with no launch plan, missing artwork or UPC, a split sheet unsigned after 3 days, a quote unanswered after 3 days, and a week-one review. 18 more checks in `supabase/tests/99c_daily_manager.test.sql`.
+
 ## Next
 
 - **Make the platform apps** (see above), then build the publishing worker that reads `posts_due`, and Instagram comment-to-DM.

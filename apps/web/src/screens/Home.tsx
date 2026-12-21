@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight, MessageCircle, Sparkles } from 'lucide-react'
 import { Loading } from '../components/ui'
 import { artworkPublicUrl } from '../lib/artwork'
@@ -112,6 +112,28 @@ export function HomeScreen() {
     }
   }, `${org.id}:${today}`)
 
+  // The Daily Manager's morning checks: once a day, when a label admin opens the app.
+  const [dailyAdded, setDailyAdded] = useState(0)
+  const reloadHome = home.reload
+  useEffect(() => {
+    if (me.role !== 'label_admin') return
+    const key = `fyba-os.daily.${org.id}.${today}`
+    try {
+      if (window.localStorage.getItem(key)) return
+      window.localStorage.setItem(key, '1')
+    } catch {
+      // ignore: the database only runs it once a day anyway
+    }
+    void db()
+      .rpc('run_daily_checks', { p_org: org.id })
+      .then(({ data: added, error }) => {
+        if (!error && typeof added === 'number' && added > 0) {
+          setDailyAdded(added)
+          reloadHome()
+        }
+      })
+  }, [me.role, org.id, today, reloadHome])
+
   const data = home.data
   const judge = data?.overview ? judgeMonth(data.overview) : null
   const pushes = useMemo<Insight[]>(() => {
@@ -147,6 +169,15 @@ export function HomeScreen() {
             <ThisMonth data={data} judge={judge} seesBooks={seesBooks} />
           </div>
 
+          {dailyAdded ? (
+            <a href="#/today" className="card flex items-center justify-between px-5 py-4 hover:border-line-strong">
+              <span>
+                <span className="eyebrow mr-2">Daily Manager</span>
+                Added {dailyAdded} {dailyAdded === 1 ? 'thing' : 'things'} to your tasks this morning.
+              </span>
+              <ArrowRight size={14} className="text-muted" />
+            </a>
+          ) : null}
           {data.decisions || data.overdue ? (
             <a href="#/today" className="card flex items-center justify-between px-5 py-4 hover:border-line-strong">
               <span>

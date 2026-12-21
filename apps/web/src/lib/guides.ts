@@ -4,7 +4,9 @@
 //
 // Written in our own words. Checked against the societies' own pages and the
 // public CWR material that Royalti.io summarises in its Apache-2.0 skills
-// (github.com/Royalti-io/royalti-skills). General guidance, not legal advice.
+// (github.com/Royalti-io/royalti-skills). The playbooks cover the subjects of
+// the six books in the build plan, in our own words; nothing is copied from
+// them. General guidance, not legal advice.
 
 export interface GuideSection {
   heading: string
@@ -21,6 +23,8 @@ export interface Guide {
   sections: GuideSection[]
   /** Follow-up questions offered as chips. */
   asks: string[]
+  /** For a playbook: the book whose subject it covers. Written in our own words; nothing is copied. */
+  book?: { title: string; author: string; edition: string }
 }
 
 export const GUIDES: Guide[] = [
@@ -322,6 +326,209 @@ export const GUIDES: Guide[] = [
     ],
     asks: ['What should a management contract say?', 'How do I find a booking agent?', 'What goes in an EPK?'],
   },
+  {
+    id: 'record-deals',
+    title: 'Record and producer deals',
+    summary: 'Advances, royalty rates, recoupment and what a producer gets.',
+    roles: ['Artiste', 'Producer', 'Lawyer', 'Label', 'Manager'],
+    book: { title: 'All You Need to Know About the Music Business', author: 'Donald Passman', edition: '11th edition' },
+    sections: [
+      {
+        heading: 'How the money works',
+        points: [
+          'An advance is a prepayment of your future royalties, not a gift. You keep it if the record flops, but you see no royalties until it is earned back.',
+          'Recoupment: the label takes back the advance and the costs the contract calls recoupable (recording, often half of videos and tour support) from your royalty share only, not from its own.',
+          'Royalty rates are a percentage of what the label receives. Read what they are a percentage of, and which deductions come off first.',
+          'Cross-collateralisation lets the label recoup one album\'s costs from another album\'s royalties, or from other income. Limit it where you can.',
+        ],
+      },
+      {
+        heading: 'Producers',
+        points: [
+          'A producer usually gets a fee, which is an advance against points: a royalty on the master, paid once the record recoups recording costs at the producer\'s rate.',
+          'Ask for producer royalties to be paid from record one once recouped, and for SoundExchange money through a letter of direction.',
+          'If the producer co-wrote the music, that is a separate publishing share, written on the split sheet.',
+        ],
+      },
+      {
+        heading: 'Terms to negotiate',
+        points: [
+          'Term and options: how many records, and who decides whether the next one happens. Options that only the label can pick up favour the label.',
+          'Ownership and reversion: whether the masters ever come back to you.',
+          'Release commitment: what happens if they never put the record out.',
+          'Audit rights and accounting dates, so you can check the statements.',
+        ],
+      },
+    ],
+    asks: ['How does recoupment work on a $10,000 advance?', 'How many points should a producer get?', 'What is a fair release commitment?'],
+  },
+  {
+    id: 'management',
+    title: 'Managing a career',
+    summary: 'Management deals, career plans and managing yourself as an independent.',
+    roles: ['Manager', 'Artiste', 'Producer'],
+    book: { title: 'Artist Management for the Music Business', author: 'Paul Allen', edition: '6th edition' },
+    sections: [
+      {
+        heading: 'The management deal',
+        points: [
+          'Commission is usually 15% to 20% of gross earnings. Write down what it is taken from (gross or net of show costs) and what is excluded, such as recording budgets.',
+          'Term: often one to three years, with a way out if agreed targets are missed.',
+          'Sunset clause: what the manager earns on deals made during the term after it ends, usually stepping down over a few years.',
+          'Key-person clause if you signed for one particular manager at a company.',
+        ],
+      },
+      {
+        heading: 'A career plan',
+        points: [
+          'Pick one or two goals for the year (a market, a number of releases, a tour) and work backwards to monthly steps.',
+          'Budget every release: recording, artwork, video, ads, PR. Know what you can afford to lose.',
+          'Track what each release did against its plan, and adjust the next one.',
+        ],
+      },
+      {
+        heading: 'Managing yourself',
+        points: [
+          'Set office hours for the business side: email, registrations, invoices, posting plans.',
+          'Keep one place for every contract, split sheet, invoice and code. Fyba OS is built for that.',
+          'Bring in a manager when the work stops you making music, not before.',
+        ],
+      },
+    ],
+    asks: ['What should my management contract say?', 'Plan my next 12 months', 'How do I budget a single release?'],
+  },
+  {
+    id: 'uk-business',
+    title: 'Working in the UK',
+    summary: 'UK deals, copyright and collecting there.',
+    roles: ['Artiste', 'Producer', 'Songwriter', 'Lawyer'],
+    book: { title: 'Music: The Business', author: 'Ann Harrison', edition: '9th edition' },
+    sections: [
+      {
+        heading: 'Collecting in the UK',
+        points: [
+          'PRS for Music pays songwriters and publishers for performances, and MCPS (part of the same group) for mechanicals.',
+          'PPL pays performers and master owners when recordings are played on UK radio, TV and in public.',
+          'Your home society can collect UK money for you through its agreements, but direct membership or a good admin is often faster and catches more.',
+        ],
+      },
+      {
+        heading: 'Deals and copyright',
+        points: [
+          'UK copyright in a song lasts 70 years after the last writer dies; in a recording, 70 years from release.',
+          'Moral rights (to be credited, and to object to harmful treatment) exist in the UK and can be waived in contracts. Read for that waiver.',
+          'UK deals are governed by English law unless they say otherwise. Have a UK music lawyer read a UK deal.',
+        ],
+      },
+      {
+        heading: 'Playing the UK',
+        points: [
+          'Performers from outside the UK need the right visa or permit route for paid shows. The promoter usually helps with the paperwork.',
+          'Reggae and dancehall have a deep UK scene: sound systems, pirate and community radio, and carnival season are all real routes in.',
+        ],
+      },
+    ],
+    asks: ['How do I join PPL from Jamaica?', 'Do I need a visa to perform in London?', 'How long does UK copyright last?'],
+  },
+  {
+    id: 'licensing',
+    title: 'Licensing your music',
+    summary: 'Sync, mechanical, master and sample licences.',
+    roles: ['Producer', 'Songwriter', 'Label', 'Lawyer'],
+    book: { title: 'Kohn on Music Licensing', author: 'Al and Bob Kohn', edition: '5th edition' },
+    sections: [
+      {
+        heading: 'The kinds of licence',
+        points: [
+          'Sync licence: permission from the song\'s owners to put it with pictures (film, TV, ads, games).',
+          'Master use licence: permission from the recording\'s owner for the same use. A sync placement needs both.',
+          'Mechanical licence: permission to reproduce the song (records, downloads, streams). In the US, covers can use the compulsory licence at the statutory rate.',
+          'Sample licence: permission from both the master owner and the song\'s owners for the part you used.',
+        ],
+      },
+      {
+        heading: 'Pricing a sync',
+        points: [
+          'Price depends on the use (background or featured), length, media, territory, term and how big the project is.',
+          'Quote the song side and the master side separately; often they are the same fee ("most favoured nations").',
+          'Keep instrumentals and clean versions ready. Music supervisors move fast.',
+        ],
+      },
+      {
+        heading: 'Your beats',
+        points: [
+          'A lease is a non-exclusive licence with limits on streams, sales and use. An exclusive gives one artist sole use from then on.',
+          'Leases sold before an exclusive usually stay valid. Say so in the exclusive.',
+        ],
+      },
+    ],
+    asks: ['How much should I charge for a sync on a TV show?', 'Do I need permission for a cover?', 'What goes in a beat lease?'],
+  },
+  {
+    id: 'publishing-money',
+    title: 'Publishing money',
+    summary: 'Performance, mechanical and film and TV royalties for songwriters.',
+    roles: ['Songwriter', 'Producer', 'Artiste'],
+    book: { title: 'Music, Money and Success', author: 'Jeff and Todd Brabec', edition: '8th edition' },
+    sections: [
+      {
+        heading: 'Writer share and publisher share',
+        points: [
+          'Performance royalties are split into a writer share and a publisher share. The PRO pays your writer share to you directly, always.',
+          'If you have no publisher, set up your own publishing name with your PRO, or the publisher share can go unclaimed.',
+          'Mechanicals have no writer share by default; they go to the publisher, who pays you your part.',
+        ],
+      },
+      {
+        heading: 'Where songs earn',
+        points: [
+          'Streaming earns both performance and mechanical royalties on the song.',
+          'Radio and TV earn performance royalties, weighted by the size of the station or network and how the song is used.',
+          'Film and TV earn a sync fee up front and performance royalties every time it airs, including abroad.',
+        ],
+      },
+      {
+        heading: 'Keep it clean',
+        points: [
+          'Register every song with the same titles, writers and shares everywhere. Mismatches are the main reason money goes missing.',
+          'Check your statements for songs you know were played. Claim what is missing; most societies let you claim back a few years.',
+        ],
+      },
+    ],
+    asks: ['How do I set up my own publishing company?', 'What does a song earn on TV?', 'Why is my PRO statement so low?'],
+  },
+  {
+    id: 'live',
+    title: 'Shows and touring',
+    summary: 'Booking deals, riders, tour budgets and settlement.',
+    roles: ['Booking agent', 'Manager', 'Artiste'],
+    book: { title: 'The Live Music Business', author: 'Andy Reynolds', edition: '3rd edition' },
+    sections: [
+      {
+        heading: 'The offer',
+        points: [
+          'Common deals: a flat guarantee, a guarantee plus a percentage after costs, or a door deal.',
+          'Ask for a deposit (often 50%) on signing, the balance before you go on stage, and flights and hotel paid by the promoter.',
+          'Get the offer in writing: date, venue, set length, fee, deposit, what the promoter covers, cancellation terms.',
+        ],
+      },
+      {
+        heading: 'Riders and advancing',
+        points: [
+          'Technical rider: the sound, backline and stage you need. Hospitality rider: food, drinks, rooms and ground transport.',
+          'Advance every show a week or two before: contact on the day, set time, load-in, soundcheck, hotel, pick-up.',
+        ],
+      },
+      {
+        heading: 'Tour budgets and settlement',
+        points: [
+          'Budget fees in, and costs out: travel, hotels, per diems, crew, visas, commission, tax withheld abroad.',
+          'Settle each night or soon after: what was agreed, what was paid, what is owed. Fyba OS freezes a show\'s money once it is settled.',
+        ],
+      },
+    ],
+    asks: ['What should my deposit be?', 'Write a hospitality rider', 'Budget a 5-date UK tour'],
+  },
 ]
 
 export function guideById(id: string): Guide | undefined {
@@ -332,7 +539,7 @@ export function guideById(id: string): Guide | undefined {
 export function guidesAsText(): string {
   return GUIDES.map(
     (g) =>
-      `# ${g.title}\n${g.summary}\n` +
+      `# ${g.title}${g.book ? ` (playbook on the subject of ${g.book.author}, ${g.book.title}, ${g.book.edition})` : ''}\n${g.summary}\n` +
       g.sections.map((s) => `## ${s.heading}\n${s.points.map((p) => `- ${p}`).join('\n')}`).join('\n'),
   ).join('\n\n')
 }
@@ -347,8 +554,10 @@ export function searchGuides(question: string, limit = 3): { guide: Guide; secti
   const hits: { guide: Guide; section: GuideSection; score: number }[] = []
   for (const guide of GUIDES) {
     for (const section of guide.sections) {
-      const text = `${guide.title} ${section.heading} ${section.points.join(' ')}`.toLowerCase()
-      const score = words.reduce((n, w) => n + (text.includes(w) ? 1 : 0), 0)
+      const title = guide.title.toLowerCase()
+      const heading = section.heading.toLowerCase()
+      const body = section.points.join(' ').toLowerCase()
+      const score = words.reduce((n, w) => n + (title.includes(w) ? 3 : 0) + (heading.includes(w) ? 2 : 0) + (body.includes(w) ? 1 : 0), 0)
       if (score > 0) hits.push({ guide, section, score })
     }
   }

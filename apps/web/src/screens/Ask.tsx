@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUp, BookOpen, RotateCcw, Square } from 'lucide-react'
 import { BackLink, ErrorNote } from '../components/ui'
-import { AGENTS, agentInfo, isAgentKind, MAX_TURNS, MAX_TURN_CHARS, type AgentKind } from '../lib/agents'
+import { AGENT_KINDS, agentInfo, isAgentKind, MAX_CONTEXT_CHARS, MAX_TURNS, MAX_TURN_CHARS, type AgentKind } from '../lib/agents'
 import { askAgent, useAgentSetup, type Turn } from '../lib/agentClient'
 import { NotSetUp } from '../lib/api'
 import { GUIDES, guideById, searchGuides, type Guide } from '../lib/guides'
 import { useWorkspace } from '../workspace'
+import { useLoad } from '../lib/hooks'
+import { db } from '../lib/supabase'
+import { insights, judgeMonth, monthLabel, type Overview, type SongCountry } from '../lib/insights'
+import { formatMoney } from '../lib/money'
 
 const PENDING_KEY = 'fyba-os.ask-pending'
 const historyKey = (orgId: string, kind: AgentKind) => `fyba-os.ask.${orgId}.${kind}`
@@ -56,18 +60,65 @@ export function AskScreen({ params }: { params: string[] }) {
   return <AskHome key={kind} kind={kind} />
 }
 
-function useLabelContext(): string {
+/** What the helper should know about this label, read fresh from the app. */
+function useLabelContext(kind: AgentKind): string {
   const { org, artists, me } = useWorkspace()
+  const extra = useLoad<string>(async () => {
+    const client = db()
+    const lines: string[] = []
+    const today = new Date().toISOString().slice(0, 10)
+    const upcoming = await client
+      .from('releases')
+      .select('title, release_type, release_date, link_live')
+      .eq('org_id', org.id)
+      .gte('release_date', today)
+      .order('release_date')
+      .limit(3)
+    for (const r of (upcoming.data ?? []) as { title: string; release_type: string; release_date: string; link_live: boolean }[]) {
+      lines.push(`Coming up: “${r.title}” (${r.release_type}) out ${r.release_date}${r.link_live ? ', smart link live' : ''}.`)
+    }
+    if (kind === 'growth' || kind === 'social' || kind === 'manager') {
+      const o = await client.rpc('stats_overview', { p_org: org.id })
+      const overview = (o.error ? null : o.data) as Overview | null
+      const judge = overview ? judgeMonth(overview) : null
+      if (overview && judge) {
+        const recs = await client.from('recordings').select('id, title').eq('org_id', org.id).limit(2000)
+        const titles = new Map(((recs.data ?? []) as { id: string; title: string }[]).map((r) => [r.id, r.title]))
+        const c = await client.rpc('stats_song_countries', { p_org: org.id, p_month: `${judge}-01` })
+        const found = insights(overview, (c.error ? [] : (c.data as SongCountry[])) ?? [], judge, (s) => (s.recording_id ? titles.get(s.recording_id) : undefined) ?? s.isrc)
+        const month = overview.months.find((m) => m.month === judge)
+        if (month) lines.push(`Distributor numbers for ${monthLabel(judge)}: ${Math.round(month.units)} plays.`)
+        const top = [...overview.songs].sort((a, b) => (b.series[judge] ?? 0) - (a.series[judge] ?? 0)).slice(0, 5)
+        if (top.length) lines.push(`Top songs that month: ${top.map((s) => `${(s.recording_id && titles.get(s.recording_id)) || s.isrc} (${Math.round(s.series[judge] ?? 0)})`).join(', ')}.`)
+        for (const f of found.slice(0, 5)) lines.push(`Finding: ${f.title} ${f.detail}`)
+        const countries = [...overview.countries].sort((a, b) => b.units - a.units).slice(0, 5)
+        if (countries.length) lines.push(`Top countries all time: ${countries.map((c2) => c2.country).join(', ')}.`)
+      }
+    }
+    if (kind === 'deals') {
+      const rates = await client.from('rates').select('name, unit, currency, price_cents, floor_cents').eq('org_id', org.id).eq('active', true).order('position')
+      const list = (rates.data ?? []) as { name: string; unit: string; currency: string; price_cents: number; floor_cents: number | null }[]
+      if (list.length) {
+        lines.push('Rate card:')
+        for (const r of list) lines.push(`- ${r.name}: ${formatMoney(r.price_cents, r.currency)} per ${r.unit}${r.floor_cents ? ` (floor ${formatMoney(r.floor_cents, r.currency)})` : ''}`)
+      } else {
+        lines.push('No rate card saved yet.')
+      }
+    }
+    return lines.join('\n')
+  }, `${org.id}:${kind}`)
   return useMemo(
     () =>
       [
         `Label: ${org.name}. Home time zone ${org.home_timezone}, currency ${org.base_currency}.`,
         artists.length ? `Artists: ${artists.map((a) => a.name).join(', ')}.` : '',
         `The person asking is a ${me.role.replace(/_/g, ' ')} on the label.`,
+        extra.data ?? '',
       ]
         .filter(Boolean)
-        .join('\n'),
-    [org, artists, me.role],
+        .join('\n')
+        .slice(0, MAX_CONTEXT_CHARS),
+    [org, artists, me.role, extra.data],
   )
 }
 
@@ -75,7 +126,7 @@ function AskHome({ kind }: { kind: AgentKind }) {
   const { org } = useWorkspace()
   const info = agentInfo(kind)
   const setup = useAgentSetup()
-  const context = useLabelContext()
+  const context = useLabelContext(kind)
   const key = historyKey(org.id, kind)
   const [turns, setTurns] = useState<Turn[]>(() => loadHistory(key))
   const [draft, setDraft] = useState('')
@@ -143,7 +194,7 @@ function AskHome({ kind }: { kind: AgentKind }) {
       <p className="mt-1 text-muted">{info.blurb}</p>
 
       <nav aria-label="Helpers" className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1">
-        {AGENTS.map((a) => (
+        {AGENT_KINDS.map(agentInfo).map((a) => (
           <a key={a.kind} href={`#/ask/${a.kind}`} aria-pressed={a.kind === kind} className="chip shrink-0">
             {a.name}
           </a>
@@ -216,20 +267,28 @@ function AskHome({ kind }: { kind: AgentKind }) {
         </p>
       ) : null}
 
-      <section className="mt-12">
-        <h2 className="flex items-center gap-2 text-lg">
-          <BookOpen size={18} className="text-accent" /> Guides
-        </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {GUIDES.map((g) => (
-            <a key={g.id} href={`#/ask/guide/${g.id}`} className="card block p-4 hover:border-line-strong">
-              <span className="block font-semibold">{g.title}</span>
-              <span className="mt-0.5 block text-sm text-muted">{g.summary}</span>
-            </a>
-          ))}
-        </div>
-      </section>
+      <GuideList title="Guides" guides={GUIDES.filter((g) => !g.book)} />
+      <GuideList title="Playbooks from the books" guides={GUIDES.filter((g) => g.book)} />
     </div>
+  )
+}
+
+function GuideList({ title, guides }: { title: string; guides: Guide[] }) {
+  return (
+    <section className="mt-12">
+      <h2 className="flex items-center gap-2 text-lg">
+        <BookOpen size={18} className="text-accent" /> {title}
+      </h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {guides.map((g) => (
+          <a key={g.id} href={`#/ask/guide/${g.id}`} className="card block p-4 hover:border-line-strong">
+            <span className="block font-semibold">{g.title}</span>
+            <span className="mt-0.5 block text-sm text-muted">{g.summary}</span>
+            {g.book ? <span className="mt-2 block text-xs text-faint">On the subject of {g.book.author}, {g.book.edition}</span> : null}
+          </a>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -281,6 +340,11 @@ function GuidePage({ guide }: { guide: Guide }) {
       <p className="eyebrow mt-4">Guide</p>
       <h1 className="mt-1 text-[1.9rem]">{guide.title}</h1>
       <p className="mt-1 text-muted">{guide.summary}</p>
+      {guide.book ? (
+        <p className="mt-2 text-sm text-faint">
+          Covers the subject of {guide.book.author}, <span className="italic">{guide.book.title}</span>, {guide.book.edition}. Written in our own words.
+        </p>
+      ) : null}
       <div className="mt-6 grid gap-4">
         {guide.sections.map((s) => (
           <section key={s.heading} className="card p-5">
