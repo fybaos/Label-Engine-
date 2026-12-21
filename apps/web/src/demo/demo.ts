@@ -17,6 +17,25 @@ export function isDemo(): boolean {
   return new URLSearchParams(window.location.search).has('demo')
 }
 
+/** ?demo=new shows the app as a brand-new label sees it: no songs, artists or numbers yet. */
+export function isNewLabelDemo(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('demo') === 'new'
+}
+
+const NEW_LABEL_KEEPS = new Set(['organizations', 'studio_settings'])
+
+export function asNewLabel(raw: DemoData): DemoData {
+  const tables: DemoData['tables'] = {}
+  for (const [name, list] of Object.entries(raw.tables)) {
+    if (NEW_LABEL_KEEPS.has(name)) tables[name] = list
+    else if (name === 'profiles') tables[name] = (list ?? []).filter((r) => r.id === raw.user.id)
+    else if (name === 'memberships') tables[name] = (list ?? []).filter((r) => r.user_id === raw.user.id)
+    else tables[name] = []
+  }
+  return { ...raw, tables, rpc: {} }
+}
+
 export const DEMO_USER = { id: 'd0000000-0000-4000-8000-000000000001', email: 'you@fyba.demo' }
 
 /** A session the Supabase client accepts without asking any server. */
@@ -80,7 +99,8 @@ function data(): Promise<DemoData> {
   loaded ??= import('./data.json').then((m) => {
     const raw = (m.default ?? m) as unknown as DemoData
     const days = Math.round((Date.now() - new Date(raw.generated_at).getTime()) / DAY)
-    return shiftDates(raw, days)
+    const shifted = shiftDates(raw, days)
+    return isNewLabelDemo() ? asNewLabel(shifted) : shifted
   })
   return loaded
 }
