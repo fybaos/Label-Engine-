@@ -17,7 +17,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/l/*", "/api/*", "/connect/*", "/u/*"]
+    "run_worker_first": ["/l/*", "/api/*", "/connect/*", "/u/*", "/assets/*"]
   },
   // Public values (the same ones the app ships with). The worker reads live
   // smart links through the functions signed-out visitors may run.

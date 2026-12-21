@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ChevronRight, Disc3, Flag, House, Laugh, MessageCircle, Send, Headphones, ListChecks, Menu, Wrench, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { isStaleBuildError, reloadForNewVersion } from './lib/staleBuild'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -306,11 +307,26 @@ class ScreenBoundary extends Component<{ children: ReactNode; resetKey: string }
   static getDerivedStateFromError(error: Error) {
     return { error }
   }
+  componentDidCatch(error: Error) {
+    // A screen file from an older build: load the new build instead of showing an error.
+    if (isStaleBuildError(error)) reloadForNewVersion()
+  }
   componentDidUpdate(prev: { resetKey: string }) {
     if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null })
   }
   render() {
     if (!this.state.error) return this.props.children
+    if (isStaleBuildError(this.state.error)) {
+      return (
+        <div className="card p-5">
+          <p className="font-semibold">Fyba OS was updated.</p>
+          <p className="mt-1 text-sm text-muted">Reload to get the new version.</p>
+          <button type="button" className="btn btn-primary mt-3" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )
+    }
     return (
       <div className="card p-5">
         <p className="font-semibold">This screen hit a problem.</p>
