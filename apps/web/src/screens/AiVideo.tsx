@@ -153,7 +153,8 @@ export function AiVideoScreen() {
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Length">
+          <div role="group" aria-label="Length">
+            <p className="mb-1.5 text-sm font-semibold">Length</p>
             <div className="flex gap-2">
               {VIDEO_LENGTHS.map((n) => (
                 <button key={n} type="button" className="chip" aria-pressed={length === n} onClick={() => setLength(n)}>
@@ -161,8 +162,9 @@ export function AiVideoScreen() {
                 </button>
               ))}
             </div>
-          </Field>
-          <Field label="Shape">
+          </div>
+          <div role="group" aria-label="Shape">
+            <p className="mb-1.5 text-sm font-semibold">Shape</p>
             <div className="flex gap-2">
               {VIDEO_SHAPES.map((s) => (
                 <button key={s} type="button" className="chip" aria-pressed={shape === s} onClick={() => setShape(s)}>
@@ -170,7 +172,7 @@ export function AiVideoScreen() {
                 </button>
               ))}
             </div>
-          </Field>
+          </div>
           <Field label="Start from artwork">
             <select className="input" value={startFrom} onChange={(e) => setStartFrom(e.target.value)}>
               <option value="">No, words only</option>
