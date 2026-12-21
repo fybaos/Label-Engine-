@@ -67,15 +67,15 @@ export function useAction() {
   return { busy, error, setError, run }
 }
 
-export type Route = 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'network' | 'protect' | 'posts' | 'memes' | 'missions' | 'artists' | 'team' | 'settings' | 'more'
-const ROUTES: readonly Route[] = ['today', 'studio', 'catalog', 'shows', 'money', 'network', 'protect', 'posts', 'memes', 'missions', 'artists', 'team', 'settings', 'more']
+export type Route = 'home' | 'ask' | 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'network' | 'protect' | 'posts' | 'memes' | 'missions' | 'artists' | 'team' | 'settings' | 'more'
+const ROUTES: readonly Route[] = ['home', 'ask', 'today', 'studio', 'catalog', 'shows', 'money', 'network', 'protect', 'posts', 'memes', 'missions', 'artists', 'team', 'settings', 'more']
 
 function readRoute(): { route: Route; params: string[] } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   const head = parts[0] ?? ''
   return (ROUTES as readonly string[]).includes(head)
     ? { route: head as Route, params: parts.slice(1).map(decodeURIComponent) }
-    : { route: 'today', params: [] }
+    : { route: 'home', params: [] }
 }
 
 /** Tiny hash router: #/today, #/catalog, #/catalog/<release id>, #/artists … */

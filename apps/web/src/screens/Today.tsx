@@ -367,7 +367,9 @@ function TaskRow({
   const [expanded, setExpanded] = useState(false)
   // Shows the tick at once; cleared when fresh data arrives or the save fails.
   const [optimistic, setOptimistic] = useState<TaskStatus | null>(null)
-  useEffect(() => setOptimistic(null), [task.status])
+  useEffect(() => {
+    setOptimistic(null)
+  }, [task.status])
   const status = optimistic ?? task.status
   const action = useAction()
   const editable = canEditTask(me.role, task, me.id, myLinks)

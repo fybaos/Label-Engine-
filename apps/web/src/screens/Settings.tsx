@@ -6,6 +6,9 @@ import { CURRENCY_CODES, currencyName, timeZoneOptions } from '../lib/places'
 import { db, ok, rows } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 import { useWorkspace } from '../workspace'
+import { readTheme, saveTheme, THEMES, type Theme } from '../lib/theme'
+import { useVideoSetup } from '../lib/videoClient'
+import { useAgentSetup } from '../lib/agentClient'
 
 export function SettingsScreen() {
   const { me, org } = useWorkspace()
@@ -19,7 +22,9 @@ export function SettingsScreen() {
           </a>
         </p>
       ) : null}
+      <LookSettings />
       <ProfileSettings />
+      <AiSettings />
       {me.role === 'label_admin' ? <LabelSettings key={org.id} /> : null}
       <section className="mt-10 border-t border-line pt-6">
         <h2 className="text-lg">Account</h2>
@@ -33,6 +38,70 @@ export function SettingsScreen() {
         </div>
       </section>
     </div>
+  )
+}
+
+function LookSettings() {
+  const [theme, setTheme] = useState<Theme>(readTheme)
+  return (
+    <section className="mb-10">
+      <h2 className="text-lg">Look</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-pressed={theme === t.id}
+            onClick={() => {
+              saveTheme(t.id)
+              setTheme(t.id)
+            }}
+            className={`rounded-2xl border p-3 text-left ${theme === t.id ? 'border-accent' : 'border-line hover:border-line-strong'}`}
+          >
+            <span className="flex h-14 items-end rounded-xl p-2" style={{ background: t.swatch }}>
+              <span className="h-2 w-10 rounded-full" style={{ background: t.accent }} />
+            </span>
+            <span className="mt-2 block font-semibold">{t.name}</span>
+            <span className="block text-sm text-muted">{t.blurb}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Whether the AI helpers have a Claude API key. The key itself lives in Cloudflare, never in the app. */
+function AiSettings() {
+  const setup = useAgentSetup()
+  const video = useVideoSetup()
+  return (
+    <section className="mt-10 border-t border-line pt-6">
+      <h2 className="text-lg">AI helpers</h2>
+      {setup === 'ready' ? (
+        <p className="mt-1 text-muted">Ask Fyba and the helpers are on, using your Claude API key. Each answer is billed to that key.</p>
+      ) : (
+        <div className="mt-1 grid gap-2 text-muted">
+          <p>Ask Fyba answers from the written guides now. To get answers to any question, and the helpers, add your Claude API key:</p>
+          <ol className="ml-5 list-decimal">
+            <li>Create a key at console.anthropic.com (API keys). It&apos;s billed per use.</li>
+            <li>In Cloudflare, open Workers &amp; Pages → fyba-os → Settings → Variables and secrets.</li>
+            <li>Add a secret named ANTHROPIC_API_KEY with the key, then deploy.</li>
+          </ol>
+        </div>
+      )}
+      <h3 className="mt-6 text-[0.9375rem]">AI video</h3>
+      {video === 'ready' ? (
+        <p className="mt-1 text-muted">Higgsfield is connected. Each video uses your Higgsfield credits.</p>
+      ) : (
+        <div className="mt-1 grid gap-2 text-muted">
+          <p>To make TikTok and meme videos with Higgsfield:</p>
+          <ol className="ml-5 list-decimal">
+            <li>Create an API key at console.higgsfield.ai. You get a key ID and a secret.</li>
+            <li>In Cloudflare, add the secrets HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET, then deploy.</li>
+          </ol>
+        </div>
+      )}
+    </section>
   )
 }
 

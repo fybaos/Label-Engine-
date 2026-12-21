@@ -16,8 +16,10 @@ import {
   type SmartLink,
 } from '../src/lib/smartlink'
 import { handleApi, type ApiEnv } from './connect'
+import { handleAgent, type AgentEnv } from './agent'
+import { handleVideo, type VideoEnv } from './video'
 
-export interface Env extends ApiEnv {
+export interface Env extends ApiEnv, AgentEnv, VideoEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
@@ -126,6 +128,10 @@ export default {
     const url = new URL(request.url)
     const route = parseLinkPath(url.pathname)
     if (!route) {
+      const agent = await handleAgent(request, env, url)
+      if (agent) return agent
+      const video = await handleVideo(request, env, url)
+      if (video) return video
       const api = await handleApi(request, env, url)
       return api ?? env.ASSETS.fetch(request)
     }

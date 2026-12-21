@@ -3,7 +3,7 @@
 // video or the release artwork. Add a piece of the song and it saves as a
 // video. Nothing is posted for you: you download or share the file.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Share2, Shuffle } from 'lucide-react'
+import { Download, Share2, Shuffle, Sparkles } from 'lucide-react'
 import { Button, ErrorNote, Field, PageHeader } from '../components/ui'
 import { artworkPublicUrl } from '../lib/artwork'
 import { FORMATS, loudestWindow, peaks, type ClipFormat } from '../lib/clip'
@@ -13,6 +13,7 @@ import { MEME_IDEAS, MEME_STYLES, fillIdea, memeFileName, tagLine, type MemeStyl
 import { drawMeme, memePng, recordMeme, type MemePicture } from '../lib/memeRender'
 import { formatSeconds } from '../lib/preview'
 import { db, rows } from '../lib/supabase'
+import { takeHanded } from '../lib/videoClient'
 import { useWorkspace } from '../workspace'
 
 interface ReleaseOption {
@@ -68,6 +69,13 @@ export function MemesScreen() {
   const [error, setError] = useState<string | null>(null)
   const [idea, setIdea] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null)
+
+  // A video just made with AI arrives as the first picture.
+  useEffect(() => {
+    const file = takeHanded()
+    if (file) void choosePicture(0, file)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -183,7 +191,12 @@ export function MemesScreen() {
   const needs = MEME_STYLES[style].pictures
   return (
     <div>
-      <PageHeader title="Memes" />
+      <div className="flex items-start justify-between gap-3">
+        <PageHeader title="Memes" />
+        <a href="#/memes/ai" className="btn btn-quiet shrink-0">
+          <Sparkles size={16} aria-hidden="true" /> AI video
+        </a>
+      </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_1fr]">
         <div>
           <canvas
