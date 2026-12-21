@@ -137,8 +137,14 @@ function AskHome({ kind }: { kind: AgentKind }) {
   const end = useRef<HTMLDivElement>(null)
   const busy = answer !== null
 
-  useEffect(() => saveHistory(key, turns), [key, turns])
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [turns.length, answer])
+  useEffect(() => {
+    saveHistory(key, turns)
+  }, [key, turns])
+  // Braces matter: newer browsers return a promise from scrollIntoView, and
+  // React would try to call it as the effect's cleanup when the screen closes.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [turns.length, answer])
 
   async function send(question: string) {
     const text = question.trim().slice(0, MAX_TURN_CHARS)

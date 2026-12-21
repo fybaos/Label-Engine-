@@ -95,7 +95,9 @@ function ClipEditor({ release }: { release: Release }) {
   }, [release.artwork_path])
 
   // Tapped timings belong to one set of lines and one start.
-  useEffect(() => setTapped(null), [lyrics, start, length])
+  useEffect(() => {
+    setTapped(null)
+  }, [lyrics, start, length])
 
   // Stop anything playing when leaving the page.
   useEffect(() => () => playback.current?.stop(), [])
