@@ -24,6 +24,7 @@ import { useStudioData } from '../lib/studioData'
 import { db, ok, value } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 import { useWorkspace } from '../workspace'
+import { QuickLinks } from '../components/QuickLinks'
 import { BeatsPage } from './Beats'
 import { JobPage, previewUrl } from './Job'
 import { makeTagFile, MAX_TAG_SECONDS } from '../lib/preview'
@@ -86,6 +87,7 @@ function JobBoard({ data }: { data: StudioData }) {
           ? `${open.length} open job${open.length === 1 ? '' : 's'}.${owedText}${claimText}`
           : 'Inquiries, quotes, sessions, deliveries and money for your own work as a producer, writer and engineer.'}
       </PageHeader>
+      <QuickLinks label="Studio tools" links={[{ href: '#/tools/doc/producer', text: 'Producer agreement' }, { href: '#/tools/doc/feature', text: 'Feature agreement' }, { href: '#/tools/doc/invoice', text: 'Invoice' }, { href: '#/tools/calc/split', text: 'Split a payment' }]} />
 
       {runs ? (
         <div className="flex flex-wrap gap-2">

@@ -67,8 +67,8 @@ export function useAction() {
   return { busy, error, setError, run }
 }
 
-export type Route = 'home' | 'ask' | 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'network' | 'protect' | 'posts' | 'memes' | 'missions' | 'artists' | 'team' | 'settings' | 'more'
-const ROUTES: readonly Route[] = ['home', 'ask', 'today', 'studio', 'catalog', 'shows', 'money', 'network', 'protect', 'posts', 'memes', 'missions', 'artists', 'team', 'settings', 'more']
+export type Route = 'home' | 'ask' | 'tools' | 'today' | 'studio' | 'catalog' | 'shows' | 'money' | 'network' | 'protect' | 'posts' | 'memes' | 'missions' | 'artists' | 'team' | 'settings' | 'more'
+const ROUTES: readonly Route[] = ['home', 'ask', 'tools', 'today', 'studio', 'catalog', 'shows', 'money', 'network', 'protect', 'posts', 'memes', 'missions', 'artists', 'team', 'settings', 'more']
 
 function readRoute(): { route: Route; params: string[] } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)

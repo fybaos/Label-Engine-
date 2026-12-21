@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, MessageCircle, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, MessageCircle, Sparkles, X } from 'lucide-react'
 import { Loading } from '../components/ui'
 import { artworkPublicUrl } from '../lib/artwork'
 import type { Release } from '../lib/catalog'
@@ -13,6 +13,7 @@ import { addDays, dayKey, daysBetween, deviceTimeZone, formatClock, startOfDayIS
 import { formatMoney } from '../lib/money'
 import { useWorkspace } from '../workspace'
 import { sendToAsk } from './Ask'
+import { useAgentSetup } from '../lib/agentClient'
 
 type NextRelease = Pick<Release, 'id' | 'title' | 'artist_id' | 'release_type' | 'release_date' | 'artwork_small_path' | 'link_slug' | 'link_live'>
 
@@ -29,6 +30,8 @@ interface HomeData {
   fans: number
   decisions: number
   overdue: number
+  releases: number
+  allPosts: number
 }
 
 const RELEASE_TYPES: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', riddim: 'Riddim', compilation: 'Compilation' }
@@ -41,7 +44,7 @@ function count(n: number): string {
 }
 
 export function HomeScreen() {
-  const { org, me, artistById } = useWorkspace()
+  const { org, me, artists, artistById } = useWorkspace()
   const timeZone = useMemo(deviceTimeZone, [])
   const now = useNow()
   const today = dayKey(now, timeZone)
@@ -51,7 +54,7 @@ export function HomeScreen() {
     const client = db()
     const start = startOfDayISO(new Date(), timeZone)
     const end = startOfDayISO(new Date(Date.now() + 86_400_000), timeZone)
-    const [upcoming, posts, accounts, fans, approvals, overdue, recordings] = await Promise.all([
+    const [upcoming, posts, accounts, fans, approvals, overdue, recordings, releaseCount, postCount] = await Promise.all([
       client
         .from('releases')
         .select('id, title, artist_id, release_type, release_date, artwork_small_path, link_slug, link_live')
@@ -65,6 +68,8 @@ export function HomeScreen() {
       client.from('approvals').select('id', { count: 'exact', head: true }).eq('org_id', org.id).eq('status', 'pending'),
       client.from('tasks').select('id', { count: 'exact', head: true }).eq('org_id', org.id).in('status', ['open', 'in_progress', 'waiting']).lt('due_at', start),
       client.from('recordings').select('id, title').eq('org_id', org.id).limit(2000),
+      client.from('releases').select('id', { count: 'exact', head: true }).eq('org_id', org.id),
+      client.from('posts').select('id', { count: 'exact', head: true }).eq('org_id', org.id),
     ])
     const next = rows<NextRelease>(upcoming)[0] ?? null
     let stepsDone = 0
@@ -109,6 +114,8 @@ export function HomeScreen() {
       fans: fans.count ?? 0,
       decisions: approvals.count ?? 0,
       overdue: overdue.count ?? 0,
+      releases: releaseCount.count ?? 0,
+      allPosts: postCount.count ?? 0,
     }
   }, `${org.id}:${today}`)
 
@@ -157,6 +164,7 @@ export function HomeScreen() {
         home.error ? <p className="text-danger">{home.error}</p> : <Loading />
       ) : (
         <>
+          <GettingStarted data={data} orgId={org.id} hasArtist={artists.some((a) => !a.is_label_brand)} />
           <ReleaseHero data={data} today={today} artistName={data.next ? (artistById.get(data.next.artist_id)?.name ?? '') : ''} />
 
           <div className="grid gap-5 md:grid-cols-[1.5fr_1fr]">
@@ -436,5 +444,70 @@ function Tile({ value, label }: { value: string; label: string }) {
       <p className="text-2xl font-bold tabular-nums">{value}</p>
       <p className="text-xs text-muted">{label}</p>
     </div>
+  )
+}
+
+/** A new label's first steps, each a link to the screen that does it. Hides once done or dismissed. */
+function GettingStarted({ data, orgId, hasArtist }: { data: HomeData; orgId: string; hasArtist: boolean }) {
+  const ai = useAgentSetup()
+  const key = `fyba-os.started.${orgId}`
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return window.localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const steps = [
+    { done: hasArtist, label: 'Add your artist', href: '#/artists' },
+    { done: data.releases > 0, label: 'Add a song or release', href: '#/catalog' },
+    { done: data.allPosts > 0, label: 'Plan your posts', href: '#/tools/plan' },
+    { done: data.accounts.length > 0, label: 'Add your social accounts', href: '#/posts' },
+    { done: Boolean(data.overview?.months.length), label: 'Load your Symphonic numbers', href: '#/catalog/numbers' },
+    { done: ai === 'ready', label: 'Turn on the AI helpers', href: '#/settings' },
+  ]
+  const left = steps.filter((s) => !s.done).length
+  if (hidden || left === 0 || (left <= 2 && data.releases > 0)) return null
+  return (
+    <section className="card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">Get set up</p>
+          <h2 className="mt-1 text-lg">
+            {steps.length - left} of {steps.length} done
+          </h2>
+        </div>
+        <button
+          type="button"
+          className="text-muted hover:text-ink"
+          aria-label="Hide setup steps"
+          onClick={() => {
+            setHidden(true)
+            try {
+              window.localStorage.setItem(key, '1')
+            } catch {
+              // nothing to keep
+            }
+          }}
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+        {steps.map((s) => (
+          <li key={s.label}>
+            <a href={s.href} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-sunken ${s.done ? 'text-muted line-through' : ''}`}>
+              <span className={`grid size-5 flex-none place-content-center rounded-full border ${s.done ? 'border-accent bg-accent text-on-accent' : 'border-line-strong'}`}>
+                {s.done ? <Check size={12} /> : null}
+              </span>
+              {s.label}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <a href="#/tools" className="mt-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        Templates, calculators and the content planner work right now <ArrowRight size={14} />
+      </a>
+    </section>
   )
 }

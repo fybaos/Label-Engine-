@@ -37,6 +37,7 @@ import { formatDay } from '../lib/studio'
 import { db, ok, rows } from '../lib/supabase'
 import { dayKey, deviceTimeZone } from '../lib/time'
 import { useWorkspace } from '../workspace'
+import { QuickLinks } from '../components/QuickLinks'
 
 interface ShowsData {
   shows: Show[]
@@ -120,6 +121,7 @@ function ShowList({ data }: { data: ShowsData }) {
   return (
     <div>
       <PageHeader title="Shows" />
+      <QuickLinks label="Show tools" links={[{ href: '#/tools/calc/show', text: 'Show budget' }, { href: '#/tools/doc/booking', text: 'Booking agreement' }, { href: '#/tools/doc/onesheet', text: 'Artist one-sheet' }]} />
       {canAdd ? (
         <a className="btn btn-primary" href="#/shows/new">
           New show

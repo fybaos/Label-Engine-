@@ -85,7 +85,7 @@ export function ArtistsScreen() {
   )
 }
 
-function AddArtist({ onDone }: { onDone: () => void }) {
+export function AddArtist({ onDone }: { onDone: () => void }) {
   const { org, reload } = useWorkspace()
   const [name, setName] = useState('')
   const [country, setCountry] = useState('')

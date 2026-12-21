@@ -35,6 +35,7 @@ import { db, ok, rows, value } from '../lib/supabase'
 import { dayKey, deviceTimeZone } from '../lib/time'
 import { canSeeMoney } from '../lib/roles'
 import { useWorkspace } from '../workspace'
+import { QuickLinks } from '../components/QuickLinks'
 
 interface MoneyData {
   deals: ArtistDeal[]
@@ -118,6 +119,7 @@ function Overview({ data, reload }: { data: MoneyData; reload: () => void }) {
   return (
     <div>
       <PageHeader title="Money" />
+      <QuickLinks label="Money tools" links={[{ href: '#/tools/calc/streams', text: 'Streaming earnings' }, { href: '#/tools/calc/split', text: 'Split a payment' }, { href: '#/tools/calc/recoup', text: 'Advance payback' }, { href: '#/tools/calc/show', text: 'Show budget' }, { href: '#/tools/doc/invoice', text: 'Make an invoice' }]} />
 
       {!artistOnly ? (
         <div className="grid gap-3 sm:grid-cols-2">
