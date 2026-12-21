@@ -15,6 +15,7 @@ import {
 } from '../lib/types'
 import { useWorkspace } from '../workspace'
 import { StudioToday } from './StudioToday'
+import { LABEL_SETUP_TASKS } from '../lib/starters'
 
 const KIND_LABELS: Record<string, string> = {
   post_publish: 'Publish a post',
@@ -145,8 +146,9 @@ export function TodayScreen() {
           <Empty title={scope === 'mine' ? 'Nothing assigned to you' : 'No tasks yet'}>
             {scope === 'mine'
               ? 'Switch to Everything to see the whole label.'
-              : 'Add the first task above: a session to book, stems to send, a mix to bounce, a split sheet to chase.'}
+              : 'Add the first task above, or start with the setup list every label needs.'}
           </Empty>
+          {scope !== 'mine' && (today.data.open.length + today.data.doneToday.length === 0) ? <StarterTasks onDone={today.reload} /> : null}
         </div>
       )}
 
@@ -670,5 +672,30 @@ function ApprovalRow({
       {!canDecideIt ? <p className="mt-1 text-sm text-muted">Waiting for the artist&rsquo;s manager or a label admin.</p> : null}
       <ErrorNote message={action.error} />
     </li>
+  )
+}
+
+function StarterTasks({ onDone }: { onDone: () => void }) {
+  const { org } = useWorkspace()
+  const action = useAction()
+  async function add() {
+    const done = await action.run(async () =>
+      ok(await db().from('tasks').insert(LABEL_SETUP_TASKS.map((t) => ({ org_id: org.id, title: t.title, details: t.details, priority: t.priority })))),
+    )
+    if (done) onDone()
+  }
+  return (
+    <div className="mt-4 card p-5">
+      <p className="font-semibold">The label setup list</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+        {LABEL_SETUP_TASKS.map((t) => (
+          <li key={t.title}>{t.title}</li>
+        ))}
+      </ul>
+      <Button variant="primary" className="mt-4" busy={action.busy} onClick={() => void add()}>
+        Add these {LABEL_SETUP_TASKS.length} tasks
+      </Button>
+      <ErrorNote message={action.error} />
+    </div>
   )
 }

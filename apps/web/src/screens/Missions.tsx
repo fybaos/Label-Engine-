@@ -7,6 +7,7 @@ import { formatWhen } from '../lib/studio'
 import { db, ok, rows } from '../lib/supabase'
 import { deviceTimeZone } from '../lib/time'
 import { useWorkspace } from '../workspace'
+import { STARTER_MISSIONS } from '../lib/starters'
 
 interface MissionsData {
   missions: Mission[]
@@ -46,6 +47,7 @@ export function MissionsScreen() {
       ) : (
         <div className="mt-6">
           <Empty title="No open missions" />
+          {runs && !data.data.missions.length ? <StarterMissions onDone={data.reload} /> : null}
         </div>
       )}
       <Leaderboard board={data.data.board} />
@@ -257,5 +259,32 @@ function Leaderboard({ board }: { board: MissionsData['board'] }) {
         ))}
       </ol>
     </section>
+  )
+}
+
+function StarterMissions({ onDone }: { onDone: () => void }) {
+  const { org } = useWorkspace()
+  const action = useAction()
+  async function add() {
+    const done = await action.run(async () =>
+      ok(await db().from('missions').insert(STARTER_MISSIONS.map((m) => ({ org_id: org.id, title: m.title, details: m.details, points: m.points })))),
+    )
+    if (done) onDone()
+  }
+  return (
+    <div className="mt-4 card p-5">
+      <p className="font-semibold">Missions your street team can start on today</p>
+      <ul className="mt-2 space-y-1 text-sm text-muted">
+        {STARTER_MISSIONS.map((m) => (
+          <li key={m.title}>
+            {m.title} <span className="text-faint">· {m.points} points</span>
+          </li>
+        ))}
+      </ul>
+      <Button variant="primary" className="mt-4" busy={action.busy} onClick={() => void add()}>
+        Add these missions
+      </Button>
+      <ErrorNote message={action.error} />
+    </div>
   )
 }
