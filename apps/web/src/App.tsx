@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ChevronRight, Disc3, Flag, House, Laugh, MessageCircle, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
@@ -297,6 +297,29 @@ function LabelSwitcher({ value }: { value: WorkspaceValue }) {
   )
 }
 
+/** Keeps one broken screen from blanking the whole app, and says what went wrong. */
+class ScreenBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null })
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="card p-5">
+        <p className="font-semibold">This screen hit a problem.</p>
+        <p className="mt-1 text-sm text-muted">{this.state.error.message}</p>
+        <button type="button" className="btn btn-quiet mt-3" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    )
+  }
+}
+
 function SideLink({ item, current }: { item: NavItem; current: Route }) {
   const { route: r, label, icon: Icon } = item
   return (
@@ -399,7 +422,9 @@ function Shell() {
         <div className={`mx-auto w-full ${route === 'home' ? 'max-w-6xl' : 'max-w-3xl'}`}>
           <DemoStrip />
           <CrisisBanner orgId={workspace.org.id} />
-          <Suspense fallback={<Loading />}>{screen}</Suspense>
+          <ScreenBoundary resetKey={`${route}/${params.join('/')}`}>
+            <Suspense fallback={<Loading />}>{screen}</Suspense>
+          </ScreenBoundary>
         </div>
       </main>
 

@@ -193,7 +193,7 @@ function AskHome({ kind }: { kind: AgentKind }) {
       <h1 className="mt-1 text-[1.9rem]">{info.name === 'Ask Fyba' ? 'The music-business expert' : info.name}</h1>
       <p className="mt-1 text-muted">{info.blurb}</p>
 
-      <nav aria-label="Helpers" className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1">
+      <nav aria-label="Helpers" className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {AGENT_KINDS.map(agentInfo).map((a) => (
           <a key={a.kind} href={`#/ask/${a.kind}`} aria-pressed={a.kind === kind} className="chip shrink-0">
             {a.name}
