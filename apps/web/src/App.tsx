@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ChevronRight, Disc3, Flag, House, Laugh, MessageCircle, Send, Headphones, ListChecks, Menu, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Disc3, Flag, House, Laugh, MessageCircle, Send, Headphones, ListChecks, Menu, Wrench, MicVocal, Radio, Settings, ShieldAlert, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { Loading, Wordmark } from './components/ui'
 import { useLoad, useRoute, type Route } from './lib/hooks'
 import { canSeeMoney, canSeeStudio } from './lib/roles'
@@ -29,6 +29,7 @@ const MemesScreen = lazy(() => import('./screens/Memes').then((m) => ({ default:
 const MissionsScreen = lazy(() => import('./screens/Missions').then((m) => ({ default: m.MissionsScreen })))
 const ProtectScreen = lazy(() => import('./screens/Protect').then((m) => ({ default: m.ProtectScreen })))
 const NetworkScreen = lazy(() => import('./screens/Network').then((m) => ({ default: m.NetworkScreen })))
+const ToolsScreen = lazy(() => import('./screens/Tools').then((m) => ({ default: m.ToolsScreen })))
 const AskScreen = lazy(() => import('./screens/Ask').then((m) => ({ default: m.AskScreen })))
 const SplitSignPage = lazy(() => import('./screens/SplitSign').then((m) => ({ default: m.SplitSignPage })))
 
@@ -200,6 +201,7 @@ interface NavItem {
 
 const HOME: NavItem = { route: 'home', label: 'Home', icon: House }
 const ASK: NavItem = { route: 'ask', label: 'Ask', icon: MessageCircle }
+const TOOLS: NavItem = { route: 'tools', label: 'Tools', icon: Wrench }
 const TODAY: NavItem = { route: 'today', label: 'Tasks', icon: ListChecks }
 const STUDIO: NavItem = { route: 'studio', label: 'Studio', icon: Headphones }
 const CATALOG: NavItem = { route: 'catalog', label: 'Songs', icon: Disc3 }
@@ -220,7 +222,7 @@ function navFor(role: Membership['role']): { main: NavItem[]; work: NavItem[]; s
   const posting = role === 'street_team' || role === 'collaborator' ? [] : [POSTS]
   const money = canSeeMoney(role) ? [MONEY] : []
   const network = role === 'label_admin' || role === 'artist_manager' || role === 'compliance_legal' ? [NETWORK, PROTECT] : []
-  const main = [HOME, CATALOG, ...posting, MEMES, ASK, ...money]
+  const main = [HOME, CATALOG, ...posting, MEMES, ASK, TOOLS, ...money]
   const work = [TODAY, ...(canSeeStudio(role) ? [STUDIO] : []), ...(canSeeMoney(role) ? [SHOWS] : []), MISSIONS, ...network, ARTISTS, TEAM, SETTINGS]
   const tabs = [HOME, CATALOG, posting.length ? POSTS : MEMES, ASK, MORE]
   return { main, work, side: [...main, ...work], tabs }
@@ -378,6 +380,8 @@ function Shell() {
       <SettingsScreen />
     ) : route === 'ask' ? (
       <AskScreen params={params} />
+    ) : route === 'tools' ? (
+      <ToolsScreen params={params} />
     ) : route === 'today' ? (
       <TodayScreen />
     ) : (
@@ -420,7 +424,7 @@ function Shell() {
       </header>
 
       <main id="main" className="px-4 pb-32 pt-6 md:px-12 md:pb-16 md:pt-12">
-        <div className={`mx-auto w-full ${route === 'home' ? 'max-w-6xl' : 'max-w-3xl'}`}>
+        <div className={`mx-auto w-full ${route === 'home' ? 'max-w-6xl' : route === 'tools' ? 'max-w-5xl' : 'max-w-3xl'}`}>
           <DemoStrip />
           <CrisisBanner orgId={workspace.org.id} />
           <ScreenBoundary resetKey={`${route}/${params.join('/')}`}>
