@@ -198,3 +198,10 @@ PRs 8 to 13 were merged into main in order, and Actions → Deploy database ran 
 - Finished clips come back through the worker (`/api/video/:id/file`) so the meme maker can draw words on them; **Make a meme** hands the clip straight in. Higgsfield keeps files 7 days; the list of recent videos is kept on the device.
 - Worker: `worker/video.ts`, rules in `src/lib/video.ts` (tests in `video.test.ts`). A start picture may only be a public file in the label's own Supabase storage.
 - To turn on: create an API key at console.higgsfield.ai, then add Cloudflare secrets `HIGGSFIELD_API_KEY_ID` and `HIGGSFIELD_API_KEY_SECRET`. Each video uses the label's Higgsfield credits.
+
+### Tools that work with no keys (21 Dec 2026)
+- **Tools** (`#/tools`, in the main nav): content planner (`lib/contentPlan.ts`, saves draft posts at 7 PM local, nothing approved or posted), 8 fill-in documents (`lib/templates.ts`: producer, feature, booking, clearance letter, press release, pitch email, one-sheet, invoice; copy, download or print), 4 calculators (`lib/calculators.ts`: streaming earnings with editable rates, split, advance payback, show budget). Tests in `lib/tools.test.ts`.
+- Home shows **Get set up** (6 steps) for a new label until done or hidden.
+- Empty Tasks offers the label setup list (9 tasks); empty Missions offers 4 street-team missions (`lib/starters.ts`). Songs lets a new label add its artist in place.
+- Shortcut chips to the matching tools on Money, Content, Studio, Shows and Network (`components/QuickLinks.tsx`).
+- `?demo=new` shows the app as a brand-new label sees it.
