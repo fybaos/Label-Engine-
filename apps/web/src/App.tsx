@@ -24,6 +24,7 @@ const ClientLinkPage = lazy(() => import('./screens/ClientLink').then((m) => ({ 
 const PackDownloadPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.PackDownloadPage })))
 const EventSignUpPage = lazy(() => import('./screens/Public').then((m) => ({ default: m.EventSignUpPage })))
 const PostsScreen = lazy(() => import('./screens/Posts').then((m) => ({ default: m.PostsScreen })))
+const AiVideoScreen = lazy(() => import('./screens/AiVideo').then((m) => ({ default: m.AiVideoScreen })))
 const MemesScreen = lazy(() => import('./screens/Memes').then((m) => ({ default: m.MemesScreen })))
 const MissionsScreen = lazy(() => import('./screens/Missions').then((m) => ({ default: m.MissionsScreen })))
 const ProtectScreen = lazy(() => import('./screens/Protect').then((m) => ({ default: m.ProtectScreen })))
@@ -364,7 +365,7 @@ function Shell() {
     ) : route === 'posts' ? (
       <PostsScreen />
     ) : route === 'memes' ? (
-      <MemesScreen />
+      params[0] === 'ai' ? <AiVideoScreen /> : <MemesScreen />
     ) : route === 'missions' ? (
       <MissionsScreen />
     ) : route === 'more' ? (

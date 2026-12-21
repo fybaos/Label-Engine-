@@ -10,7 +10,8 @@
   // META_APP_ID/SECRET, GOOGLE_CLIENT_ID/SECRET, X_CLIENT_ID/SECRET,
   // TIKTOK_CLIENT_KEY/SECRET, DISCORD_CLIENT_ID/SECRET; for email,
   // RESEND_API_KEY and BLAST_FROM; for Ask Fyba's AI helpers,
-  // ANTHROPIC_API_KEY (the label's own Claude API key, billed per use).
+  // ANTHROPIC_API_KEY (the label's own Claude API key, billed per use);
+  // for AI video, HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET.
   "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",

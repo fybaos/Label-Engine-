@@ -17,20 +17,20 @@ export interface AgentEnv {
 
 const MODEL = 'claude-opus-5-5'
 
-function json(body: unknown, status = 200): Response {
+export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
   })
 }
 
-function bearerOf(request: Request): string | null {
+export function bearerOf(request: Request): string | null {
   const match = /^Bearer\s+([A-Za-z0-9._~+/=-]{20,4000})$/.exec(request.headers.get('authorization') ?? '')
   return match?.[1] ?? null
 }
 
 /** True when the token belongs to someone who is a member of at least one label. */
-async function isMember(env: AgentEnv, token: string): Promise<boolean> {
+export async function isMember(env: AgentEnv, token: string): Promise<boolean> {
   const base = env.SUPABASE_URL.replace(/\/$/, '')
   const headers = { apikey: env.SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}`, accept: 'application/json' }
   const user = await fetch(`${base}/auth/v1/user`, { headers })

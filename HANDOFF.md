@@ -192,3 +192,9 @@ PRs 8 to 13 were merged into main in order, and Actions → Deploy database ran 
 - **Contract check, AI version:** needs an AI API key and the attorney's clause-library review.
 - **Card payments that confirm themselves:** needs a PayPal or WiPay business account and its API keys.
 - **Put the 20 Dec work live:** merge its PR, then run Actions → Deploy database once.
+
+### AI video with Higgsfield (21 Dec 2026)
+- Memes → **AI video** (`#/memes/ai`): describe a scene, or start from release artwork; pick 5, 10 or 15 seconds and Tall, Square or Wide. Higgsfield's Wan 3.0 (text-to-video or image-to-video, 720p, sound off because the song goes on in the meme maker) makes the clip.
+- Finished clips come back through the worker (`/api/video/:id/file`) so the meme maker can draw words on them; **Make a meme** hands the clip straight in. Higgsfield keeps files 7 days; the list of recent videos is kept on the device.
+- Worker: `worker/video.ts`, rules in `src/lib/video.ts` (tests in `video.test.ts`). A start picture may only be a public file in the label's own Supabase storage.
+- To turn on: create an API key at console.higgsfield.ai, then add Cloudflare secrets `HIGGSFIELD_API_KEY_ID` and `HIGGSFIELD_API_KEY_SECRET`. Each video uses the label's Higgsfield credits.
