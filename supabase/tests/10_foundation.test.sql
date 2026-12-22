@@ -500,8 +500,8 @@ select tests.eq((
   select string_agg(p.proname, ',' order by p.proname)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')
-), 'client_accept_quote,client_approve_version,client_job,client_licences,client_payment_options,client_report_payment,client_send_feedback,client_sign_licence,connect_finish,decline_split_sheet,event_card,event_sign_up,fan_unsubscribe,join_list,pack_download,pack_open,record_link_event,sign_split_sheet,signer_sheet,smart_link',
-  'anon can run only the client-link, smart-link, sign-up and pack functions');
+), 'client_accept_quote,client_approve_version,client_job,client_licences,client_payment_options,client_report_payment,client_send_feedback,client_sign_licence,connect_finish,decline_split_sheet,engine_claim_posts,engine_post_result,engine_save_token,engine_tick,event_card,event_sign_up,fan_unsubscribe,join_list,pack_download,pack_open,record_link_event,sign_split_sheet,signer_sheet,smart_link',
+  'anon can run only the client-link, smart-link, sign-up, pack and engine functions');
 select tests.eq((
   select string_agg(p.proname, ',' order by p.proname)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

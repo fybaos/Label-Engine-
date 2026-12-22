@@ -25,6 +25,11 @@
     "SUPABASE_URL": "https://eohcpmkfxekicefmhuqm.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_50KxZ6h0nRLBuTr36-YoGA__YQ3CbYz"
   },
+  // The engine: each label's morning work, the Monday report, and approved
+  // posts going out at their time (worker/engine.ts).
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  },
   "observability": {
     "enabled": true
   },

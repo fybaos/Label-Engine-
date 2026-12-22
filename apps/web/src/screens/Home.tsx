@@ -32,6 +32,14 @@ interface HomeData {
   overdue: number
   releases: number
   allPosts: number
+  notes: EngineNote[]
+}
+
+interface EngineNote {
+  kind: 'morning' | 'weekly'
+  for_date: string
+  title: string
+  lines: { text: string; href?: string }[]
 }
 
 const RELEASE_TYPES: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', riddim: 'Riddim', compilation: 'Compilation' }
@@ -54,7 +62,7 @@ export function HomeScreen() {
     const client = db()
     const start = startOfDayISO(new Date(), timeZone)
     const end = startOfDayISO(new Date(Date.now() + 86_400_000), timeZone)
-    const [upcoming, posts, accounts, fans, approvals, overdue, recordings, releaseCount, postCount] = await Promise.all([
+    const [upcoming, posts, accounts, fans, approvals, overdue, recordings, releaseCount, postCount, notes] = await Promise.all([
       client
         .from('releases')
         .select('id, title, artist_id, release_type, release_date, artwork_small_path, link_slug, link_live')
@@ -70,6 +78,13 @@ export function HomeScreen() {
       client.from('recordings').select('id, title').eq('org_id', org.id).limit(2000),
       client.from('releases').select('id', { count: 'exact', head: true }).eq('org_id', org.id),
       client.from('posts').select('id', { count: 'exact', head: true }).eq('org_id', org.id),
+      client
+        .from('engine_notes')
+        .select('kind, for_date, title, lines')
+        .eq('org_id', org.id)
+        .gte('for_date', addDays(dayKey(new Date(), timeZone), -7))
+        .order('for_date', { ascending: false })
+        .limit(10),
     ])
     const next = rows<NextRelease>(upcoming)[0] ?? null
     let stepsDone = 0
@@ -116,6 +131,7 @@ export function HomeScreen() {
       overdue: overdue.count ?? 0,
       releases: releaseCount.count ?? 0,
       allPosts: postCount.count ?? 0,
+      notes: notes.error ? [] : rows<EngineNote>(notes),
     }
   }, `${org.id}:${today}`)
 
@@ -164,6 +180,7 @@ export function HomeScreen() {
         home.error ? <p className="text-danger">{home.error}</p> : <Loading />
       ) : (
         <>
+          <EngineNotes notes={data.notes} today={today} />
           <GettingStarted data={data} orgId={org.id} hasArtist={artists.some((a) => !a.is_label_brand)} />
           <ReleaseHero data={data} today={today} artistName={data.next ? (artistById.get(data.next.artist_id)?.name ?? '') : ''} />
 
@@ -310,6 +327,44 @@ function ReleaseHero({ data, today, artistName }: { data: HomeData; today: strin
         </div>
       </div>
     </section>
+  )
+}
+
+/** What the engine wrote this morning, and on Mondays the week just gone. */
+function EngineNotes({ notes, today }: { notes: EngineNote[]; today: string }) {
+  const morning = notes.find((n) => n.kind === 'morning' && n.for_date >= addDays(today, -1))
+  const weekly = notes.find((n) => n.kind === 'weekly')
+  if (!morning && !weekly) return null
+  return (
+    <div className={`grid gap-5 ${morning && weekly ? 'md:grid-cols-2' : ''}`}>
+      {[morning, weekly].map((note) =>
+        note ? (
+          <section key={note.kind} className="card p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-[0.95rem] font-semibold">
+                <Sparkles size={16} className="text-accent" aria-hidden="true" />
+                {note.title}
+              </h2>
+              <span className="text-sm text-muted">{note.kind === 'morning' ? 'from the engine' : 'Monday report'}</span>
+            </div>
+            <ul className="grid gap-2">
+              {note.lines.map((line, i) => (
+                <li key={i}>
+                  {line.href ? (
+                    <a href={line.href} className="flex items-center justify-between gap-3 hover:text-accent">
+                      <span>{line.text}</span>
+                      <ArrowRight size={15} className="shrink-0 text-muted" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span>{line.text}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
+    </div>
   )
 }
 

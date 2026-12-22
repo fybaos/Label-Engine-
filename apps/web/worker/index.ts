@@ -3,7 +3,8 @@
 //   GET  /l/<slug>/go/<platform> counts the click, then sends the fan to that platform
 //   POST /l/<slug>/join          adds a fan to the artist's mailing list
 // It talks to Supabase with the public key only, through the functions
-// signed-out visitors are allowed to run. worker/connect.ts adds account
+// signed-out visitors are allowed to run. worker/engine.ts runs the schedule;
+// worker/connect.ts adds account
 // sign-ins, email blasts and the fan's unsubscribe link.
 import {
   isBot,
@@ -18,6 +19,7 @@ import {
 import { handleApi, type ApiEnv } from './connect'
 import { handleAgent, type AgentEnv } from './agent'
 import { handleVideo, type VideoEnv } from './video'
+import { runEngine } from './engine'
 
 export interface Env extends ApiEnv, AgentEnv, VideoEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
@@ -138,6 +140,15 @@ export default {
       return url.pathname.startsWith('/assets/') ? missingAssetAs404(asset) : asset
     }
     return handleLink(request as CfRequest, env, ctx, url, route)
+  },
+
+  // The engine: Cloudflare runs this every ten minutes (wrangler.jsonc, triggers).
+  async scheduled(_event: unknown, env: Env, ctx: Ctx): Promise<void> {
+    ctx.waitUntil(
+      runEngine(env).then((run) => {
+        if (run.error || run.posts.length) console.log('engine', JSON.stringify(run))
+      }),
+    )
   },
 }
 

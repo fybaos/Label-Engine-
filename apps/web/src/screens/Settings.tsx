@@ -25,6 +25,7 @@ export function SettingsScreen() {
       <LookSettings />
       <ProfileSettings />
       <AiSettings />
+      {me.role === 'label_admin' ? <EngineSettings key={`engine-${org.id}`} /> : null}
       {me.role === 'label_admin' ? <LabelSettings key={org.id} /> : null}
       <section className="mt-10 border-t border-line pt-6">
         <h2 className="text-lg">Account</h2>
@@ -66,6 +67,65 @@ function LookSettings() {
           </button>
         ))}
       </div>
+    </section>
+  )
+}
+
+interface EngineStatus {
+  on: boolean
+  publishing: boolean
+  last_daily: string | null
+  last_weekly: string | null
+}
+
+/** The engine: what Fyba OS does each day by itself, and the switch to stop it. */
+function EngineSettings() {
+  const { org } = useWorkspace()
+  const status = useLoad<EngineStatus | null>(async () => {
+    const result = await db().rpc('engine_status', { p_org: org.id })
+    ok(result)
+    return (result.data as EngineStatus | null) ?? null
+  }, org.id)
+  const action = useAction()
+  const s = status.data
+  const when = (at: string | null) =>
+    at ? new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at)) : 'not yet'
+
+  return (
+    <section className="mt-10 border-t border-line pt-6">
+      <h2 className="text-lg">Engine</h2>
+      <p className="mt-1 max-w-xl text-muted">What Fyba OS does by itself, on your label's clock. It adds tasks, drafts and notes. It never posts, sends or spends without your OK.</p>
+      {!s ? (
+        status.error ? <ErrorNote message={status.error} /> : <Loading />
+      ) : (
+        <>
+          <ul className="mt-4 grid max-w-xl gap-2 text-sm">
+            <li><span className="font-semibold">Every morning:</span> checks, songs that need a push, launch plans and draft posts, and your note on Home.</li>
+            <li><span className="font-semibold">Every Monday:</span> the weekly report.</li>
+            <li>
+              <span className="font-semibold">Approved posts:</span>{' '}
+              {s.publishing ? 'go out at their time, with retries.' : 'go out by themselves once an account is connected in Content.'}
+            </li>
+          </ul>
+          <p className="mt-3 text-sm text-muted">
+            Last morning run {when(s.last_daily)} · last weekly report {when(s.last_weekly)}
+          </p>
+          <ErrorNote message={action.error} />
+          <div className="mt-4">
+            <Button
+              variant={s.on ? 'quiet' : 'primary'}
+              busy={action.busy}
+              onClick={() =>
+                void action
+                  .run(async () => ok(await db().rpc('set_engine_on', { p_org: org.id, p_on: !s.on })))
+                  .then((done) => done && status.reload())
+              }
+            >
+              {s.on ? 'Turn the engine off' : 'Turn the engine on'}
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   )
 }
