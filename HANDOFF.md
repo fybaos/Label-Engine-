@@ -205,3 +205,13 @@ PRs 8 to 13 were merged into main in order, and Actions → Deploy database ran 
 - Empty Tasks offers the label setup list (9 tasks); empty Missions offers 4 street-team missions (`lib/starters.ts`). Songs lets a new label add its artist in place.
 - Shortcut chips to the matching tools on Money, Content, Studio, Shows and Network (`components/QuickLinks.tsx`).
 - `?demo=new` shows the app as a brand-new label sees it.
+
+### Look (22 Dec 2026)
+- Four looks in Settings → Look. **Island Light** (mint white and green) is the default; Studio Night, Yard Glass and Daylight are the others. The saved choice uses the key `fyba-os.look`.
+
+### The engine (22 Dec 2026)
+- `worker/engine.ts` runs every 10 minutes (`triggers.crons` in `wrangler.jsonc`). Database side: `supabase/migrations/20261222000001_engine.sql`, tests in `supabase/tests/99d_engine.test.sql` and `src/lib/engine.test.ts`.
+- **engine_tick()** (signed out, does each label's work at most once a day, at most one tick every 4 minutes): from 6 AM label time the Daily Manager checks, songs that need a push from the loaded numbers (growing, slowing, catching on in a new country; up to 3 a day, each once, with a draft post for good news), a launch plan plus 5 draft posts for any release dated in the next 4 months with no plan, and the morning note. Mondays from 7 AM: the weekly report. Notes live in `engine_notes` and show at the top of Home.
+- **Publishing:** posts a person approved go out at their time to Facebook Pages, Instagram (pictures and Reels), X, Discord, YouTube (videos up to 200 MB) and TikTok (pull from URL). Failed tries go again after 10 and 20 minutes; the third failure marks the post failed and adds a task. Expired access is renewed for YouTube, X and TikTok. The worker proves itself with a key made from `TOKEN_KEY`; the database keeps its hash, registered when an account is connected. The pause and crisis switches stop it.
+- Settings → **Engine** shows what runs, the last runs, and a switch to turn it off.
+- It never posts anything a person didn't approve, and never sends email or spends.

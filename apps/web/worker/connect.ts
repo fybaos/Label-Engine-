@@ -21,6 +21,7 @@ import {
 } from '../src/lib/connect'
 import { blastText, unsubscribePage } from '../src/lib/blast'
 import type { SocialPlatform } from '../src/lib/posting'
+import { engineKeyHash } from './engine'
 
 export interface ApiEnv extends ConnectEnv {
   SUPABASE_URL: string
@@ -129,21 +130,36 @@ async function exchange(env: ApiEnv, platform: SocialPlatform, code: string, ori
   switch (PROVIDER_FOR[platform]) {
     case 'meta': {
       const v = graphVersion(env)
-      const tokens = readTokenResponse(
+      const short = readTokenResponse(
         await postForm(`https://graph.facebook.com/${v}/oauth/access_token`, {
           client_id: env.META_APP_ID ?? '', client_secret: env.META_APP_SECRET ?? '', redirect_uri: redirect, code,
         }),
         now,
       )
-      if (platform === 'instagram') {
-        const pages = await getJson(`https://graph.facebook.com/${v}/me/accounts?fields=name,instagram_business_account{id,username}`, tokens.access)
-        const list = (pages.data as { instagram_business_account?: { id: string; username?: string } }[] | undefined) ?? []
-        const ig = list.find((p) => p.instagram_business_account)?.instagram_business_account
-        if (!ig) throw new Error('No Professional Instagram account is linked to a Facebook Page you manage')
-        return { tokens, id: ig.id, name: ig.username ?? ig.id }
+      // Trade the short sign-in for a long one, so the Page access it gives doesn't run out.
+      let user = short
+      try {
+        user = readTokenResponse(
+          await postForm(`https://graph.facebook.com/${v}/oauth/access_token`, {
+            grant_type: 'fb_exchange_token', client_id: env.META_APP_ID ?? '', client_secret: env.META_APP_SECRET ?? '', fb_exchange_token: short.access,
+          }),
+          now,
+        )
+      } catch {
+        // keep the short one; posting still works until it runs out
       }
-      const me = await getJson(`https://graph.facebook.com/${v}/me?fields=id,name`, tokens.access)
-      return { tokens, id: String(me.id ?? ''), name: String(me.name ?? '') }
+      const pages = await getJson(`https://graph.facebook.com/${v}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}`, user.access)
+      const list = (pages.data as { id: string; name?: string; access_token?: string; instagram_business_account?: { id: string; username?: string } }[] | undefined) ?? []
+      const pageTokens = (token: string | undefined): TokenSet => ({ access: token || user.access, refresh: null, expiresAt: token ? null : user.expiresAt, scopes: user.scopes })
+      if (platform === 'instagram') {
+        const page = list.find((p) => p.instagram_business_account)
+        const ig = page?.instagram_business_account
+        if (!page || !ig) throw new Error('No Professional Instagram account is linked to a Facebook Page you manage')
+        return { tokens: pageTokens(page.access_token), id: ig.id, name: ig.username ?? ig.id }
+      }
+      const page = list[0]
+      if (!page) throw new Error('That Facebook account manages no Page. Posts go to a Page.')
+      return { tokens: pageTokens(page.access_token), id: page.id, name: page.name ?? page.id }
     }
     case 'google': {
       const tokens = readTokenResponse(
@@ -221,6 +237,8 @@ async function finishConnect(env: ApiEnv, url: URL, platform: SocialPlatform): P
         p_refresh_enc: tokens.refresh ? await sealToken(key, tokens.refresh) : null,
         p_expires_at: tokens.expiresAt,
         p_scopes: tokens.scopes ?? scopesFor(platform),
+        // Lets the engine post this label's approved posts.
+        p_engine_hash: key ? await engineKeyHash(key) : null,
       },
     })
     return go(true)
